@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.idea/
+.vscode/
+data/*.db
+dataset/*.csv
+!dataset/.gitkeep
+ml/*.joblib
+.DS_Store
