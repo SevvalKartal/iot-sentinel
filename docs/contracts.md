@@ -16,6 +16,12 @@ Değişiklik gerekirse önce grupta konuşulur, sonra PR ile bu dosya güncellen
 {"device_id": "temp-01", "type": "temp", "ts": "2026-12-05T10:00:00Z", "seq": 128, "value": 24.3, "unit": "C"}
 {"device_id": "lock-02", "type": "lock", "ts": "2026-12-05T10:00:03Z", "client_id": "admin-1", "cmd": "unlock"}
 ```
+Reddedilen komutlarda cihaz `status` topic'ine `"result": "denied"` içeren bir mesaj yayınlar:
+```json
+{"device_id": "lock-02", "type": "lock", "ts": "2026-12-05T10:00:04Z", "client_id": "intruder-1", "result": "denied"}
+```
+
+Collector `failed_cmd_count` değerini bu mesajlardan hesaplar.
 
 ## 3. Saldırı etiketleri (`attack_type`; normal trafik: `normal`)
 | Etiket | Hedef cihaz | Anlam |
