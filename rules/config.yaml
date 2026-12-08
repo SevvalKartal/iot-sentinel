@@ -1,0 +1,23 @@
+# Kural motoru eşikleri. Veri seti (12 Aralık) gelince burada ayarlanır.
+
+flood:
+  max_msg_rate: 2.0          # mesaj/sn; normal sıcaklık sensörü 5 sn'de bir yayın yapar (~0.2)
+
+value_spoof:
+  min_value: 20.0            # °C, normal aralık alt sınır
+  max_value: 30.0            # °C, normal aralık üst sınır
+  max_delta: 5.0             # pencere içi ani sıçrama sınırı
+  min_msg_count: 3           # sabit değer kontrolü için en az mesaj
+  constant_std: 0.0          # bu kadar veya altı std = sabit değer
+
+unauthorized_cmd:
+  min_failed: 1              # en az bu kadar reddedilen komut
+
+brute_force:
+  max_failed: 3              # bu veya üstü hatalı deneme
+
+spoofed_id:
+  max_clients: 1             # bir cihaz için bundan fazla farklı istemci şüpheli
+
+authorized_clients:
+  - "admin-"                 # yetkili istemci kimlikleri bu önekle başlar
