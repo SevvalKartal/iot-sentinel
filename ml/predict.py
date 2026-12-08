@@ -1,49 +1,67 @@
+
+"""Tek bir IoT penceresi için anomali tahmini."""
+
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 import yaml
 
 from .features import prepare_model_features
 
+ML_DIR = Path(__file__).resolve().parent
+ROOT = ML_DIR.parent
 
-# Dosyaların konumlarını belirle
-ML_DIR = Path(__file__).parent
-MODEL_PATH = ML_DIR / "model.joblib"
-CONFIG_PATH = ML_DIR / "config.yaml"
+with open(ML_DIR / "config.yaml", "r", encoding="utf-8") as file:
+    CFG = yaml.safe_load(file)
+
+_bundle = None
 
 
-# Modeli ve ayarları bir kez yükle
-model = joblib.load(MODEL_PATH)
+def _load_model():
+    global _bundle
 
-with open(CONFIG_PATH, "r", encoding="utf-8") as file:
-    config = yaml.safe_load(file)
+    if _bundle is None:
+        model_path = ROOT / CFG["model_path"]
 
-THRESHOLD = config["threshold"]
+        if not model_path.exists():
+            raise FileNotFoundError(
+                f"Model dosyası bulunamadı: {model_path}\n"
+                "Önce modeli eğitin: python -m ml.train"
+            )
+
+        _bundle = joblib.load(model_path)
+
+        required_keys = {"model", "lo", "hi", "thr"}
+        if not required_keys.issubset(_bundle):
+            raise ValueError(
+                "Model dosyasının formatı beklenen yapıda değil. "
+                "Modeli yeniden eğitin."
+            )
+
+    return _bundle
 
 
 def predict(window: dict) -> dict:
-    """
-    Tek bir IoT penceresini inceler.
-    Anomali durumu ve anomali puanı döndürür.
-    """
+    bundle = _load_model()
 
-    # Sözlük biçimindeki pencereyi tabloya dönüştür
-    df = pd.DataFrame([window])
+    X = prepare_model_features(pd.DataFrame([window]))
 
-    # Modelin kullanacağı 12 sayısal özelliği seç
-    X = prepare_model_features(df)
+    raw_score = float(
+        -bundle["model"].decision_function(X)[0]
+    )
 
-    # Modelin karar puanını hesapla
-    decision_score = float(model.decision_function(X)[0])
-
-    # Puanı anomali puanı olarak ifade et
-    anomaly_score = -decision_score
-
-    # Eşik değerine göre karar ver
-    is_anomaly = decision_score < THRESHOLD
+    score = float(
+        np.clip(
+            (raw_score - bundle["lo"])
+            / (bundle["hi"] - bundle["lo"] + 1e-9),
+            0,
+            1,
+        )
+    )
 
     return {
-        "anomaly": bool(is_anomaly),
-        "score": float(anomaly_score),
+        "anomaly": bool(score > bundle["thr"]),
+        "score": score,
     }
