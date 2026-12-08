@@ -68,15 +68,21 @@ function renderAttackChart(events) {
     const chart = document.getElementById("attackChart");
     chart.innerHTML = "";
 
-    if (events.length === 0) {
-        chart.textContent = "Gösterilecek olay bulunmuyor.";
+    // Yalnızca orta ve yüksek riskli olayları say
+    const significantEvents = events.filter(event =>
+        event.risk_level === "medium" ||
+        event.risk_level === "high"
+    );
+
+    if (significantEvents.length === 0) {
+        chart.textContent = "Gösterilecek önemli olay bulunmuyor.";
         return;
     }
 
     const attackCounts = {};
 
-    events.forEach(event => {
-        const attackType = event.attack_type || "unknown";
+    significantEvents.forEach(event => {
+        const attackType = event.attack_type || "bilinmeyen";
 
         attackCounts[attackType] =
             (attackCounts[attackType] || 0) + 1;
@@ -116,78 +122,101 @@ function renderAttackChart(events) {
 
 // Güvenlik olaylarını yükle ve filtrele
 async function loadEvents() {
-    const risk = document.getElementById("riskFilter").value;
-
-    const params = new URLSearchParams();
-
-    if (risk) {
-        params.append("risk", risk);
-    }
-
-    const response = await fetch(
-        `${API_URL}/events?${params.toString()}`
-    );
-
-    if (!response.ok) {
-        throw new Error("Olaylar alınamadı.");
-    }
-
-    const events = await response.json();
     const table = document.getElementById("eventsTable");
+    const chart = document.getElementById("attackChart");
 
-    table.innerHTML = "";
+    try {
+        const risk = document.getElementById("riskFilter").value;
 
-    renderAttackChart(events);
+        const params = new URLSearchParams();
 
-    if (events.length === 0) {
-        table.innerHTML =
-            '<tr><td colspan="7">Bu filtreye uygun olay bulunamadı.</td></tr>';
-        return;
-    }
+        // En fazla 100 olay iste
+        params.append("limit", "100");
 
-    events.forEach(event => {
-        const row = document.createElement("tr");
+        if (risk) {
+            params.append("risk", risk);
+        }
 
-        const values = [
-            event.ts,
-            event.device_id,
-            event.attack_type,
-            event.rule_score,
-            event.ml_score
-        ];
+        const response = await fetch(
+            `${API_URL}/events?${params.toString()}`
+        );
 
-        values.forEach(value => {
-            const cell = document.createElement("td");
-            cell.textContent = value ?? "-";
-            row.appendChild(cell);
+        if (!response.ok) {
+            throw new Error("Olaylar alınamadı.");
+        }
+
+        const events = await response.json();
+
+        table.innerHTML = "";
+
+        renderAttackChart(events);
+
+        if (events.length === 0) {
+            table.innerHTML =
+                '<tr><td colspan="7">Bu filtreye uygun olay bulunamadı.</td></tr>';
+            return true;
+        }
+
+        events.forEach(event => {
+            const row = document.createElement("tr");
+
+            const values = [
+                event.ts,
+                event.device_id,
+                event.attack_type || "bilinmeyen",
+                event.rule_score,
+                event.ml_score
+            ];
+
+            values.forEach(value => {
+                const cell = document.createElement("td");
+                cell.textContent = value ?? "-";
+                row.appendChild(cell);
+            });
+
+            const riskCell = document.createElement("td");
+            const riskBadge = document.createElement("span");
+
+            riskBadge.className = `risk ${event.risk_level}`;
+            riskBadge.textContent = event.risk_level;
+
+            riskCell.appendChild(riskBadge);
+            row.appendChild(riskCell);
+
+            const messageCell = document.createElement("td");
+            messageCell.textContent = event.message ?? "-";
+            row.appendChild(messageCell);
+
+            table.appendChild(row);
         });
 
-        const riskCell = document.createElement("td");
-        const riskBadge = document.createElement("span");
+        return true;
 
-        riskBadge.className = `risk ${event.risk_level}`;
-        riskBadge.textContent = event.risk_level;
+    } catch (error) {
+        console.error("Olaylar yüklenirken hata:", error);
 
-        riskCell.appendChild(riskBadge);
-        row.appendChild(riskCell);
+        table.innerHTML =
+            '<tr><td colspan="7">Olaylar yüklenemedi. API bağlantısını kontrol edin.</td></tr>';
 
-        const messageCell = document.createElement("td");
-        messageCell.textContent = event.message ?? "-";
-        row.appendChild(messageCell);
+        chart.textContent = "Grafik yüklenemedi.";
 
-        table.appendChild(row);
-    });
+        return false;
+    }
 }
 
 
 // Paneli yenile
 async function refreshDashboard() {
     try {
-        await Promise.all([
+        const results = await Promise.all([
             loadStats(),
             loadDevices(),
             loadEvents()
         ]);
+
+        if (results[2] === false) {
+            throw new Error("Olaylar yüklenemedi.");
+        }
 
         document.getElementById("connectionStatus").textContent =
             "API bağlantısı aktif";
