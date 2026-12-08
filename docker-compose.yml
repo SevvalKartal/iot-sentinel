@@ -1,14 +1,69 @@
-# Sahibi: Abdulsamet. Değişiklik için PR aç.
+﻿# Sahibi: Abdulsamet. Değişiklik için PR aç.
 services:
   broker:
     image: eclipse-mosquitto:2
     ports:
       - "1883:1883"
     volumes:
-      - ./broker/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - ./broker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_pub -h 127.0.0.1 -p 1883 -t docker/healthcheck -m ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 
-  # Aşağıdakiler ilgili bileşen hazır oldukça açılacak:
-  # simulator:   # Elif
-  # collector:   # Şevval
-  # decision:    # Şevval
-  # api:         # Abdulsamet (port 8000)
+  api:
+    build: .
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DB_PATH: /data/sentinel.db
+    ports:
+      - "8000:8000"
+    volumes:
+      - sentinel_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  decision:
+    build: .
+    command: python -m decision.service --api --all
+    environment:
+      MQTT_HOST: broker
+      MQTT_PORT: 1883
+      API_URL: http://api:8000
+    depends_on:
+      broker:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  simulator:
+    build: .
+    command: python -m simulator --devices 20
+    environment:
+      MQTT_HOST: broker
+      MQTT_PORT: 1883
+    depends_on:
+      broker:
+        condition: service_healthy
+    restart: unless-stopped
+
+  panel:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./panel:/usr/share/nginx/html:ro
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  sentinel_data:
+
