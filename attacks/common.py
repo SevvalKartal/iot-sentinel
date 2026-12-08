@@ -49,7 +49,7 @@ def command_message(target: str, client_id: str, cmd: str, value=None) -> dict:
 
 
 def parse_args(description: str, default_target: str, default_interval: float,
-               extra=None) -> argparse.Namespace:
+               extra=None, allowed_types=("temp", "lock", "hvac")) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=description)
     ap.add_argument("--target", default=default_target, help=f"hedef cihaz (varsayilan {default_target})")
     ap.add_argument("--duration", type=float, default=60, help="saldiri suresi (sn)")
@@ -61,16 +61,19 @@ def parse_args(description: str, default_target: str, default_interval: float,
     if extra:
         extra(ap)
     args = ap.parse_args()
-    validate_args(ap, args)
+    validate_args(ap, args, allowed_types)
     return args
 
 
 TARGET_PATTERN = re.compile(r"^(temp|lock|hvac)-\d+$")
 
 
-def validate_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+def validate_args(ap: argparse.ArgumentParser, args: argparse.Namespace,
+                  allowed_types=("temp", "lock", "hvac")) -> None:
     if not TARGET_PATTERN.match(args.target):
         ap.error(f"gecersiz --target: {args.target!r} (ornek: temp-01, lock-01, hvac-01)")
+    if device_type(args.target) not in allowed_types:
+        ap.error(f"bu saldiri icin hedef turu {'/'.join(allowed_types)} olmali, verilen: {args.target}")
     if args.duration <= 0:
         ap.error("--duration 0'dan buyuk olmali")
     if args.interval <= 0:

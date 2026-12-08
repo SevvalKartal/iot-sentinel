@@ -17,6 +17,8 @@ from __future__ import annotations
 from attacks.common import INTRUDER_ID, command_message, device_type, parse_args, run, topic
 
 ATTACK = "unauthorized_cmd"
+TARGET_TYPES = ("lock", "hvac")
+DEFAULT_TARGET = "lock-01"
 
 
 def make_step(target: str):
@@ -32,7 +34,7 @@ def make_step(target: str):
 
 
 def main() -> None:
-    args = parse_args(__doc__, "lock-01", 6.0)
+    args = parse_args(__doc__, DEFAULT_TARGET, 6.0, allowed_types=TARGET_TYPES)
     run(ATTACK, args, make_step(args.target))
 
 

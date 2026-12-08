@@ -20,6 +20,8 @@ import random
 from attacks.common import command_message, device_type, parse_args, run, topic
 
 ATTACK = "spoofed_id"
+TARGET_TYPES = ("lock", "hvac")
+DEFAULT_TARGET = "lock-02"
 SPOOFED_IDS = ["admin-1", "admin-2", "admin-3"]
 
 
@@ -37,7 +39,7 @@ def make_step(target: str):
 
 
 def main() -> None:
-    args = parse_args(__doc__, "lock-02", 2.0)
+    args = parse_args(__doc__, DEFAULT_TARGET, 2.0, allowed_types=TARGET_TYPES)
     run(ATTACK, args, make_step(args.target))
 
 

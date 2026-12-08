@@ -17,6 +17,8 @@ import random
 from attacks.common import device_type, iso, parse_args, run, topic
 
 ATTACK = "value_spoof"
+TARGET_TYPES = ("temp",)
+DEFAULT_TARGET = "temp-02"
 MODES = ["high", "low", "jump"]
 
 
@@ -44,7 +46,7 @@ def main() -> None:
     def extra(ap):
         ap.add_argument("--mode", choices=["mixed", *MODES], default="mixed")
 
-    args = parse_args(__doc__, "temp-02", 1.0, extra)
+    args = parse_args(__doc__, DEFAULT_TARGET, 1.0, extra, allowed_types=TARGET_TYPES)
     run(ATTACK, args, make_step(args.target, args.mode))
 
 

@@ -193,3 +193,31 @@ def test_spoofed_id_hvac_accepted_by_simulated_device():
     hvac = hvac_mod.HvacDevice("hvac-01")
     for i in range(3):
         assert hvac.process_command(spoofed_id.make_step("hvac-01")(i)[0][1])["result"] == "ok"
+
+# --- hedef cihaz turu uyumu (Birce'nin PR #33 istegi) ---
+
+ATTACK_TARGETS = [
+    (flood, ["temp-01"], ["lock-01", "hvac-01"]),
+    (value_spoof, ["temp-02"], ["lock-01", "hvac-01"]),
+    (unauthorized_cmd, ["lock-01", "hvac-01"], ["temp-01"]),
+    (brute_force, ["lock-01"], ["temp-01", "hvac-01"]),
+    (spoofed_id, ["lock-02", "hvac-01"], ["temp-01"]),
+]
+
+
+@pytest.mark.parametrize("module,good,bad", ATTACK_TARGETS)
+def test_target_type_compatibility(monkeypatch, module, good, bad):
+    for target in good:
+        monkeypatch.setattr(sys, "argv", ["attack", "--target", target])
+        args = common.parse_args("t", module.DEFAULT_TARGET, 1.0, allowed_types=module.TARGET_TYPES)
+        assert args.target == target
+    for target in bad:
+        monkeypatch.setattr(sys, "argv", ["attack", "--target", target])
+        with pytest.raises(SystemExit) as exc:
+            common.parse_args("t", module.DEFAULT_TARGET, 1.0, allowed_types=module.TARGET_TYPES)
+        assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("module", [flood, value_spoof, unauthorized_cmd, brute_force, spoofed_id])
+def test_default_target_matches_allowed_types(module):
+    assert common.device_type(module.DEFAULT_TARGET) in module.TARGET_TYPES
