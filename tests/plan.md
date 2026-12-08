@@ -1,4 +1,3 @@
-
 # Test Planı (IoT Sentinel)
 
 Hazırlayan: Birce Oğuz
@@ -21,7 +20,7 @@ Kural tabanlı, makine öğrenmesi tabanlı ve hibrit tespit yöntemlerinin baş
 | Ö3 | Yanlış alarm oranı (FPR) | en fazla %5 | `ml/evaluate.py` ve `tests/` |
 | Ö4 | Tespit süresi | en fazla 10 sn | `dataset/labels.csv` saldırı başlangıcı ile `events` tablosundaki ilk ilgili alarm arasındaki fark |
 | Ö5 | Saldırı türü sayısı | 5 saldırı türünün tamamı | Tür bazlı sonuç tablosu |
-| Ö6 | F1 skoru | en az %90 (önerilen hedef) | `ml/evaluate.py` ve `tests/` |
+| Ö6 | F1 skoru | en az %90 | `ml/evaluate.py` ve `tests/` |
 
 Tespit süresi hedefi, 10 saniyelik pencere ve 5 saniyelik pencere adımı dikkate alınarak 10 saniye olarak belirlenmiştir. Bu hedef analiz raporundaki N1 gereksinimiyle uyumludur.
 
@@ -38,7 +37,7 @@ Ek hedefler: `ml.predict` tek pencereyi 50 ms altında yanıtlar; sistem 20 ciha
 | Birim | `rules.evaluate`, `decision.decide`, özellik çıkarımı | `pytest` (`tests/test_rules.py`, `decision/test_decision.py`, `collector/test_windows.py`) | Birce, Şevval |
 | Bileşen | Toplayıcı pencere üretimi, `ml.predict`, API uçları | `pytest`, `collector.fake_publisher` | Şevval, Ceren, Abdulsamet |
 | Bütünleşik | Toplayıcı, kural motoru, ML ve karar zinciri | `docker compose up` ve saldırı betikleri | Birce, Şevval |
-| Başarım | Doğruluk, duyarlılık, F1, yanlış alarm, tespit süresi | `ml/evaluate.py`, `dataset/labels.csv` | Ceren, Birce |
+| Başarım | Doğruluk, duyarlılık, F1, yanlış alarm, tespit süresi | `ml/evaluate.py`, `dataset/windows_labeled.csv`, `dataset/labels.csv` | Ceren, Birce |
 | Yük | 20 ve 50 cihazda gecikme ve kaynak kullanımı | `python -m simulator --temp 10 --lock 5 --hvac 5` | Elif, Abdulsamet |
 | Kullanıcı arayüzü | Panelde alarm, risk seviyesi ve cihaz bilgilerinin gösterimi | Elle test | Abdulsamet, Birce (önerilen) |
 
@@ -134,7 +133,9 @@ Beklenen: `events` tablosunda ilgili cihaz için risk seviyeli alarm kaydı olu�
 | brute_force | lock | brute_force | orta veya yüksek |
 | spoofed_id | lock, hvac | spoofed_id | orta veya yüksek |
 
-Her saldırı türü en az beş kez çalıştırılır. Her tekrarın başlangıç ve bitiş zamanı `dataset/labels.csv` dosyasına ayrı satır olarak kaydedilir.
+Elif’in bildirdiği veri toplama çalışmasında her saldırı türü beş tur çalıştırılmıştır. Flood için ayrıca bir deneme turu vardır. PR #27 kapsamındaki saldırı betikleri her tur için `dataset/labels.csv` dosyasına ayrı satır ekler. Sütunlar: `attack_type,target,start,end,start_epoch,end_epoch`.
+
+Uçtan uca başarım ölçümünde her tür için beş değerlendirme turu kullanılır. Flood deneme turunun ayrı tutulması önerilir; ilgili etiket ve pencereler Elif ve Ceren ile doğrulanarak değerlendirme kümesi belirlenir.
 
 Tekrarlar arasında önceki saldırının etkisinin sonraki test pencerelerine taşınmaması sağlanır.
 
@@ -142,7 +143,7 @@ Her tekrar için saldırı türü, hedef cihaz, beklenen sonuç, gerçekleşen s
 
 ### 4.4 Normal trafik (yanlış alarm)
 
-30 dakikalık normal trafik (`dataset/normal_raw.csv`) hiçbir saldırı olmadan değerlendirilir.
+En az 15 dakikalık saldırısız normal trafik değerlendirilir. Elif’in bildirdiği tamamlanan kayıtta 20 cihaz ile 3576 pencere elde edilmiştir. Normal trafik için `dataset/windows_labeled.csv` içindeki normal etiketli pencereler kullanılır. Ham MQTT kayıt dosyası üretilmediğinden değerlendirme pencere verisi üzerinden yapılır.
 
 Temel normal trafik senaryosunda her cihaz için tek bir yönetici istemcisi (`admin-1`) kullanılır.
 
@@ -181,13 +182,13 @@ Gelecekte kimlik doğrulama bilgileri, istemci-cihaz yetki eşleşmeleri veya ek
 
 ### 4.5 Başarım
 
-1. Etiketli veri seti (`dataset/features.csv`) üzerinde her pencere için sistem kararı ile `label` karşılaştırılır.
+1. Etiketli pencere veri seti (`dataset/windows_labeled.csv`) üzerinde her pencere için sistem kararı ile `label` karşılaştırılır. Pencere özellikleri, `label` ve `attack_type` aynı dosyada bulunur. `attack_type` tür bazlı değerlendirmede kullanılır; etiket alanları model girdisi olarak kullanılmaz.
 2. Karışıklık matrisinden doğruluk, duyarlılık, kesinlik, F1 ve yanlış alarm oranı hesaplanır.
 3. Saldırı türüne göre ayrı sonuç tablosu çıkarılır.
 4. Üç yapılandırma aynı test veri seti üzerinde karşılaştırılır: yalnız kural, yalnız ML, hibrit.
 5. Hibrit yöntemin daha başarılı olması bir beklenti olarak değerlendirilir; gerçek sonuçlar ölçümle belirlenir.
 6. Tespit süresi, `dataset/labels.csv` dosyasındaki saldırı başlangıç zamanı ile `events` tablosundaki ilk ilgili alarm zamanı arasındaki fark olarak hesaplanır.
-7. Her saldırı türünün beş tekrarına ait ortalama, minimum ve maksimum tespit süreleri raporlanır.
+7. Her saldırı türünün beş değerlendirme turuna ait ortalama, minimum ve maksimum tespit süreleri raporlanır. Flood ek deneme turu ayrıca belirtilir.
 8. Tespit edilemeyen saldırılar başarısız olarak kaydedilir; tespit süresi hesaplarında gizlenmez.
 
 Başarım ölçütlerinin hesaplanması:
@@ -255,7 +256,7 @@ ML tahmin süresinin tek pencere için 50 ms altında olması hedeflenir.
 
 ## 5. Eşik ayarı
 
-Veri seti 12 Aralık'ta paylaşıldıktan sonra `rules/config.yaml` eşikleri 13-16 Aralık'ta ayarlanır.
+Etiketli pencere veri seti (`dataset/windows_labeled.csv`) 12 Aralık hedefi doğrultusunda paylaşıldıktan sonra `rules/config.yaml` eşikleri 13-16 Aralık'ta ayarlanır.
 
 Her saldırı türü için yakalama ve yanlış alarm oranı not alınır.
 
@@ -278,18 +279,17 @@ Issue #8, eşik ayarı ve saldırı türü bazlı yakalama oranı ölçümü tam
 - Pencere uzunluğu: 10 saniye.
 - Pencere adımı: 5 saniye.
 - Sanal cihazlar: önce 20, bilgisayar yeterse 50.
-- Normal trafik kaydının hedef tamamlanma tarihi: 9 Aralık.
+- Normal trafik kaydı: en az 15 dakika; Elif’in bildirdiği gerçekleşen kayıt 20 cihaz ve 3576 penceredir.
 - Etiketli veri setinin hedef teslim tarihi: 12 Aralık.
 
 Veri seti dosya isimleri:
 
 | Dosya | İçerik |
 |-------|--------|
-| `dataset/normal_raw.csv` | Ham normal MQTT trafik kayıtları |
-| `dataset/features.csv` | Pencere bazlı çıkarılan özellikler ve etiketler |
-| `dataset/labels.csv` | Saldırı türü, hedef cihaz, başlangıç ve bitiş zamanları |
+| `dataset/windows_labeled.csv` | Pencere özellikleri, `label` ve `attack_type` |
+| `dataset/labels.csv` | Her saldırı turu için `attack_type,target,start,end,start_epoch,end_epoch` |
 
-Elif'in PR #22 geri bildirimi doğrultusunda mevcut dosya isimleri korunur. Issue #7'deki `windows_labeled.csv` ifadesi bu isimlerle uyumlu olacak şekilde güncellenir.
+Elif’in son PR #22 geri bildirimi doğrultusunda Issue #7 ve `python -m dataset.record` komutunun kullandığı `windows_labeled.csv` adı esas alınır. Recorder ham MQTT kaydı üretmez. PR #27 kapsamındaki saldırı betikleri her tur için etiket kaydı oluşturur.
 
 Dosya şemaları Elif ve Ceren ile doğrulanır.
 
@@ -304,7 +304,7 @@ Decision ve collector birim testleri de ilgili test dosyaları üzerinden çalı
 | Tarih | İş |
 |-------|-----|
 | 8-10 Aralık | Test planı (bu belge), kural birim testleri |
-| 9 Aralık | Normal trafik kaydının hedef tamamlanması |
+| 9 Aralık (önceki hedef) | Normal trafik kaydı tamamlandı: 15 dakika, 20 cihaz, 3576 pencere (Elif’in bildirimi) |
 | 12 Aralık | Etiketli veri setinin hedef teslimi |
 | 13-16 Aralık | Eşik ayarı, saldırı türü bazlı yakalama ve yanlış alarm oranı |
 | 19 Aralık | İlk uçtan uca sürüm hazır |
@@ -341,7 +341,7 @@ Sonuç raporunda aşağıdaki bilgiler bulunur:
 - Karışıklık matrisi.
 - Accuracy, recall, precision, F1 ve FPR değerleri.
 - Yalnız kural, yalnız ML ve hibrit yöntem karşılaştırması.
-- Her saldırının tespit süresi ve tekrar bazlı sonuçları.
+- Her saldırının tespit süresi ve beş değerlendirme turunun sonuçları; flood ek deneme turu ayrıca belirtilir.
 - Eşik ayarı öncesi ve sonrası değerler.
 - Normal trafik ve iki meşru yönetici senaryosu sonuçları.
 - Panel test sonuçları.
