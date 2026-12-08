@@ -121,7 +121,8 @@ def add_event(
         ))
 
 
-def get_events(since=None, risk=None):
+
+def get_events(since=None, risk=None, limit=100):
     with database_connection() as connection:
         cursor = connection.cursor()
 
@@ -133,10 +134,12 @@ def get_events(since=None, risk=None):
             params.append(since)
 
         if risk:
-            query += " AND risk_level = ?"
-            params.append(risk)
+            placeholders = ",".join("?" for _ in risk)
+            query += f" AND risk_level IN ({placeholders})"
+            params.extend(risk)
 
-        query += " ORDER BY ts DESC"
+        query += " ORDER BY ts DESC, id DESC LIMIT ?"
+        params.append(limit)
 
         cursor.execute(query, params)
 
