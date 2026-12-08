@@ -5,8 +5,13 @@
 
 Her 2 sn'de bir, kimlik donerek komut gider. Kimlikler admin-* oldugu icin cihaz komutu
 KABUL eder (failed_cmd_count 0 kalir), ama 10 sn'lik pencerede unique_clients >= 2 olur
-(kural: unique_clients > 1). Normal trafikte komutlar >= 12 sn arayla ve tek kimlikle
-geldigi icin bu desen normalden ayrilir.
+(kural: unique_clients > 1).
+
+Normal trafikte (simulator) yoneticiler admin-1 ve admin-2'dir, ancak komutlar en az
+12 sn arayla gelir (Admin.next_delay), yani ayni 10 sn'lik pencerede iki farkli yonetici
+birlikte gorunmez. Bu yuzden pencerede iki kimlik gorulmesi saldiri isaretidir.
+Bilinen sinirlilik: iki mesru yonetici gercekten ayni pencerede komut verirse bu desen
+spoofed_id'den ayirt edilemez (tests/plan.md, PR #22 ile uyumlu).
 """
 from __future__ import annotations
 

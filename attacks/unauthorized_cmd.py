@@ -7,6 +7,10 @@ Cihaz komutu reddeder ve status'a {"result": "denied"} yayinlar; collector bunla
 failed_cmd_count olarak sayar. Kilitte 10 sn'lik pencerede en fazla 2 deneme olsun
 diye aralik 6 sn (3 ve ustu brute_force sayilir). Tek saldirgan kimligi kullanilir
 (birden fazla kimlik unique_clients'i arttirip spoofed_id'ye benzer).
+
+Bilinen durum: saldiri sirasinda simulatorun mesru admin-* komutu ayni cihaza denk
+gelirse o pencerede iki kimlik (intruder-1 + admin-x) gorunur ve kural pencereyi
+spoofed_id sayabilir (ilk kayitta 50 pencerenin 4'u).
 """
 from __future__ import annotations
 

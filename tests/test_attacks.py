@@ -70,3 +70,126 @@ def test_attacks_against_simulated_devices():
     for i in range(3):
         status = lock.process_command(spoofed_id.make_step("lock-01")(i)[0][1])
         assert status["result"] == "ok"
+
+
+# --- Birce'nin PR #27 review maddeleri: etiket guvenilirligi, parametre kontrolu ---
+
+import argparse
+import sys
+from datetime import datetime, timezone
+
+from attacks import common
+
+
+class _Info:
+    def __init__(self, rc):
+        self.rc = rc
+
+
+class FakeClient:
+    """paho istemcisini taklit eder; fail_after kadar yayindan sonra hata doner."""
+
+    def __init__(self, fail_after=None):
+        self.published = []
+        self.fail_after = fail_after
+
+    def loop_start(self): pass
+    def loop_stop(self): pass
+    def disconnect(self): pass
+
+    def publish(self, tp, payload):
+        if self.fail_after is not None and len(self.published) >= self.fail_after:
+            return _Info(4)  # MQTT_ERR_NO_CONN
+        self.published.append((tp, payload))
+        return _Info(0)
+
+
+def _args(duration=0.3, interval=0.05, no_label=False):
+    return argparse.Namespace(target="lock-01", duration=duration, interval=interval,
+                              host="localhost", port=1883, no_label=no_label)
+
+
+def _read_labels(path):
+    with open(path, encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def test_successful_session_writes_label_with_consistent_times(tmp_path):
+    path = str(tmp_path / "labels.csv")
+    client = FakeClient()
+    ok = common.run("brute_force", _args(), brute_force.make_step("lock-01"),
+                    client=client, labels_path=path)
+    assert ok and len(client.published) >= 3
+    row = _read_labels(path)[0]
+    assert row["attack_type"] == "brute_force" and row["target"] == "lock-01"
+    start, end = float(row["start_epoch"]), float(row["end_epoch"])
+    assert end - start >= 0.29  # epoch 3 haneye yuvarlanir
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    assert row["start"] == datetime.fromtimestamp(start, timezone.utc).strftime(fmt)
+    assert row["end"] == datetime.fromtimestamp(end, timezone.utc).strftime(fmt)
+
+
+def test_publish_failure_does_not_write_label(tmp_path):
+    path = tmp_path / "labels.csv"
+    client = FakeClient(fail_after=2)
+    ok = common.run("brute_force", _args(), brute_force.make_step("lock-01"),
+                    client=client, labels_path=str(path))
+    assert ok is False
+    assert not path.exists()
+
+
+def test_interrupted_session_does_not_write_label(tmp_path):
+    path = tmp_path / "labels.csv"
+    inner = brute_force.make_step("lock-01")
+
+    def step(i):
+        if i == 2:
+            raise KeyboardInterrupt
+        return inner(i)
+
+    ok = common.run("brute_force", _args(duration=5), step,
+                    client=FakeClient(), labels_path=str(path))
+    assert ok is False
+    assert not path.exists()
+
+
+def test_no_label_flag_skips_labels(tmp_path):
+    path = tmp_path / "labels.csv"
+    common.run("flood", _args(no_label=True), flood.make_step("lock-01"),
+               client=FakeClient(), labels_path=str(path))
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("argv", [
+    ["--duration", "0"], ["--duration", "-5"], ["--interval", "0"], ["--interval", "-1"],
+    ["--target", "foo-01"], ["--target", "lock"], ["--target", "lock-"], ["--port", "70000"],
+])
+def test_invalid_parameters_are_rejected(monkeypatch, argv):
+    monkeypatch.setattr(sys, "argv", ["attack"] + argv)
+    with pytest.raises(SystemExit) as exc:
+        common.parse_args("test", "lock-01", 1.0)
+    assert exc.value.code == 2
+
+
+def test_valid_parameters_are_accepted(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["attack", "--target", "hvac-03", "--duration", "10",
+                                      "--interval", "0.5"])
+    args = common.parse_args("test", "lock-01", 1.0)
+    assert args.target == "hvac-03" and args.duration == 10 and args.interval == 0.5
+
+
+def test_spoofed_id_hvac_scenario():
+    step = spoofed_id.make_step("hvac-01")
+    msgs = [step(i)[0] for i in range(6)]
+    for tp, msg in msgs:
+        assert tp == "factory/hvac/hvac-01/command"
+        assert msg["cmd"] == "set_speed" and 0 <= msg["value"] <= 3
+        assert msg["client_id"].startswith("admin-")
+    assert len({msg["client_id"] for _, msg in msgs}) == 3
+
+
+def test_spoofed_id_hvac_accepted_by_simulated_device():
+    hvac_mod = pytest.importorskip("simulator.hvac")
+    hvac = hvac_mod.HvacDevice("hvac-01")
+    for i in range(3):
+        assert hvac.process_command(spoofed_id.make_step("hvac-01")(i)[0][1])["result"] == "ok"
