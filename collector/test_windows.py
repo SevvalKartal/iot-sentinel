@@ -58,3 +58,11 @@ def test_old_messages_drop_out():
     b = WindowBuilder(10)
     b.add("temp-01", tele(0, 20.0))
     assert b.flush(50) == []
+
+def test_failed_counts_only_status_messages():
+    _, t = parse_message("factory/temp/temp-01/telemetry",
+                         json.dumps({"value": 24.0, "result": "error"}).encode(), 1.0)
+    assert not t.failed
+    _, s = parse_message("factory/lock/lock-02/status",
+                         json.dumps({"result": "error"}).encode(), 2.0)
+    assert s.failed
