@@ -57,6 +57,18 @@ Her kural için en az bir normal ve bir saldırı penceresi el ile yazılır, ve
 
 Tablodaki eşik değerleri mevcut test senaryolarını temsil eder. Kesin eşikler `rules/config.yaml` dosyasından alınır ve veri setiyle yapılan eşik ayarı sonucunda güncellenebilir.
 
+**Normal mesaj hızı referansları**
+
+Simülatördeki cihazların periyodik yayın aralıklarına göre normal mesaj hızı referansları aşağıdaki gibidir:
+
+| Cihaz | Yayın aralığı | Normal msg_rate (mesaj/sn) |
+|-------|---------------|---------------------------|
+| Sıcaklık (temp) | 5 sn | yaklaşık 0,2 |
+| Kapı kilidi (lock) | 10 sn | yaklaşık 0,1 |
+| Havalandırma (hvac) | 10 sn | yaklaşık 0,1 |
+
+Bu değerler normal periyodik yayın hızlarını temsil eder. Komut ve durum mesajları toplam mesaj hızını etkileyebilir. Flood testindeki sıcaklık sensörü için normal `msg_rate` değeri yaklaşık 0,2 olarak korunur. Bu referans değerler saldırı tespit eşikleri değildir; `rules/config.yaml` içindeki eşikler bu güncellemede değiştirilmez.
+
 Uç durumlar:
 
 - Eksik alanların güvenli biçimde ele alınması.
