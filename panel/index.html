@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Sentinel | Güvenlik Paneli</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="header">
+        <div>
+            <h1>IoT Sentinel</h1>
+            <p>IoT Ağ Güvenlik İzleme Paneli</p>
+        </div>
+
+        <div class="connection">
+            <span class="status-dot"></span>
+            <span id="connectionStatus">Bağlantı kontrol ediliyor...</span>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <section class="stats-grid">
+            <div class="stat-card">
+                <p>Toplam Cihaz</p>
+                <h2 id="totalDevices">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Toplam Olay</p>
+                <h2 id="totalEvents">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Orta Risk</p>
+                <h2 id="mediumRisk">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Yüksek Risk</p>
+                <h2 id="highRisk">0</h2>
+            </div>
+        </section>
+
+        <section class="panel-section">
+            <h2>Saldırı Türü Dağılımı</h2>
+            <div id="attackChart" class="attack-chart">
+                Grafik yükleniyor...
+            </div>
+        </section>
+
+        <section class="panel-section">
+            <div class="section-header">
+                <h2>Güvenlik Olayları</h2>
+
+                <select id="riskFilter">
+                    <option value="">Tüm Riskler</option>
+                    <option value="low">Düşük Risk</option>
+                    <option value="medium">Orta Risk</option>
+                    <option value="high">Yüksek Risk</option>
+                </select>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Zaman</th>
+                            <th>Cihaz</th>
+                            <th>Saldırı Türü</th>
+                            <th>Kural Skoru</th>
+                            <th>ML Skoru</th>
+                            <th>Risk</th>
+                            <th>Açıklama</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="eventsTable">
+                        <tr>
+                            <td colspan="7">Olaylar yükleniyor...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel-section">
+            <h2>Bağlı Cihazlar</h2>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cihaz ID</th>
+                            <th>Cihaz Türü</th>
+                            <th>İlk Görülme</th>
+                            <th>Son Görülme</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="devicesTable">
+                        <tr>
+                            <td colspan="4">Cihazlar yükleniyor...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        IoT Sentinel - Güvenlik İzleme Sistemi
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
