@@ -11,6 +11,8 @@ import random
 from attacks.common import iso, parse_args, run, topic, device_type
 
 ATTACK = "flood"
+TARGET_TYPES = ("temp",)
+DEFAULT_TARGET = "temp-01"
 
 
 def make_step(target: str):
@@ -22,7 +24,7 @@ def make_step(target: str):
 
 
 def main() -> None:
-    args = parse_args(__doc__, "temp-01", 0.05)
+    args = parse_args(__doc__, DEFAULT_TARGET, 0.05, allowed_types=TARGET_TYPES)
     run(ATTACK, args, make_step(args.target))
 
 
