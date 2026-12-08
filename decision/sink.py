@@ -13,7 +13,7 @@ def make_api_sink(api_url: str | None = None):
     """POST {API_URL}/api/events. API kapalıysa sistemi düşürmez, uyarı basar."""
     import requests
 
-    base = (api_url or os.getenv("API_URL", "http://localhost:8000")).rstrip("/")
+    base = (api_url or os.getenv("API_URL", "http://127.0.0.1:8000")).rstrip("/")
 
     def sink(event: dict) -> None:
         print_sink(event)
