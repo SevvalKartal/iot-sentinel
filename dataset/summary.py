@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import sys
 from collections import Counter
 
 from dataset.record import ATTACK_TYPES, DEFAULT_OUT
@@ -26,6 +27,8 @@ def summarize(path: str) -> dict:
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", default=DEFAULT_OUT)
     args = ap.parse_args()

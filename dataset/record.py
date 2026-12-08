@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import csv
 import os
+import sys
 import time
 from collections import Counter
 
@@ -111,6 +112,8 @@ def parse_args(argv=None):
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     args = parse_args()
     builder = WindowBuilder(args.window)
     client = build_client(builder)
