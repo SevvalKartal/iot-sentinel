@@ -52,7 +52,7 @@ def parse_message(topic: str, payload: bytes, now: float):
     value = data.get("value")
     value = float(value) if isinstance(value, (int, float)) else None
     is_cmd = kind == "command" or "cmd" in data
-    failed = str(data.get("result", "")).lower() in FAILED_RESULTS
+    failed = kind == "status" and str(data.get("result", "")).lower() in FAILED_RESULTS
     client_id = data.get("client_id") if is_cmd else None
     return device_id, Msg(now, kind, value, client_id, is_cmd, failed)
 
@@ -107,3 +107,11 @@ class WindowBuilder:
                     continue
                 out.append(compute_features(device_id, list(dq), start, self.window_sec))
         return out
+
+def test_failed_counts_only_status_messages():
+    _, t = parse_message("factory/temp/temp-01/telemetry",
+                         json.dumps({"value": 24.0, "result": "error"}).encode(), 1.0)
+    assert not t.failed
+    _, s = parse_message("factory/lock/lock-02/status",
+                         json.dumps({"result": "error"}).encode(), 2.0)
+    assert s.failed
