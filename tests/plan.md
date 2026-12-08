@@ -18,7 +18,7 @@ Kural tabanlı, makine öğrenmesi tabanlı ve hibrit tespit yöntemlerinin baş
 | Ö1 | Doğruluk (accuracy) | en az %95 | `ml/evaluate.py` ve `tests/` |
 | Ö2 | Duyarlılık (recall) | en az %90 | `ml/evaluate.py` ve `tests/` |
 | Ö3 | Yanlış alarm oranı (FPR) | en fazla %5 | `ml/evaluate.py` ve `tests/` |
-| Ö4 | Tespit süresi | en fazla 10 sn | `dataset/labels.csv` saldırı başlangıcı ile `events` tablosundaki ilk ilgili alarm arasındaki fark |
+| Ö4 | Tespit süresi | en fazla 10 sn | `dataset/labels.csv` saldırı başlangıcı ile `events` tablosunda saldırı başladıktan sonra hedef cihaz için gelen ilk `medium` veya `high` riskli olay arasındaki fark |
 | Ö5 | Saldırı türü sayısı | 5 saldırı türünün tamamı | Tür bazlı sonuç tablosu |
 | Ö6 | F1 skoru | en az %90 | `ml/evaluate.py` ve `tests/` |
 
@@ -157,7 +157,7 @@ Her tekrar için saldırı türü, hedef cihaz, beklenen sonuç, gerçekleşen s
 
 En az 15 dakikalık saldırısız normal trafik değerlendirilir. Elif’in bildirdiği tamamlanan kayıtta 20 cihaz ile 3576 pencere elde edilmiştir. Normal trafik için `dataset/windows_labeled.csv` içindeki normal etiketli pencereler kullanılır. Ham MQTT kayıt dosyası üretilmediğinden değerlendirme pencere verisi üzerinden yapılır.
 
-Temel normal trafik senaryosunda her cihaz için tek bir yönetici istemcisi (`admin-1`) kullanılır.
+Temel normal trafik senaryosunda simülatör `admin-1` ve `admin-2` yönetici istemcilerini kullanır. Komutlar 12 saniyeden sık gönderilmediği için aynı 10 saniyelik pencerede iki yönetici istemcisi birlikte görünmez.
 
 Beklenen:
 
@@ -199,7 +199,7 @@ Gelecekte kimlik doğrulama bilgileri, istemci-cihaz yetki eşleşmeleri veya ek
 3. Saldırı türüne göre ayrı sonuç tablosu çıkarılır.
 4. Üç yapılandırma aynı test veri seti üzerinde karşılaştırılır: yalnız kural, yalnız ML, hibrit.
 5. Hibrit yöntemin daha başarılı olması bir beklenti olarak değerlendirilir; gerçek sonuçlar ölçümle belirlenir.
-6. Tespit süresi, `dataset/labels.csv` dosyasındaki saldırı başlangıç zamanı ile `events` tablosundaki ilk ilgili alarm zamanı arasındaki fark olarak hesaplanır.
+6. Tespit süresi, `dataset/labels.csv` dosyasındaki saldırı başlangıç zamanı ile `events` tablosundaki ilk ilgili alarm zamanı arasındaki fark olarak hesaplanır. İlgili alarm, saldırı başladıktan sonra hedef cihaz için gelen ilk `medium` veya `high` riskli olaydır.
 7. Her saldırı türünün beş değerlendirme turuna ait ortalama, minimum ve maksimum tespit süreleri raporlanır. Flood ek deneme turu ayrıca belirtilir.
 8. Tespit edilemeyen saldırılar başarısız olarak kaydedilir; tespit süresi hesaplarında gizlenmez.
 
@@ -334,6 +334,7 @@ Decision ve collector birim testleri de ilgili test dosyaları üzerinden çalı
 | Payload içindeki farklı device_id doğrudan tespit edilemez | Mevcut spoofed_id kuralının unique_clients özelliğine dayandığı açıkça belirtilir |
 | 50 cihaz bilgisayara ağır gelir | 20 cihazda kalınır, nedeni raporda yazılır |
 | Yanlış alarm oranı yüksek çıkar | Kural eşikleri ve ML eşiği eğitim/doğrulama verisi üzerinde ayarlanır |
+| ML modelinin eski sahte veriyle eğitilmesi nedeniyle normal trafikte yanlış alarm gözlenmiştir (Ö3) | Ceren (#23), modeli gerçek `dataset/windows_labeled.csv` dosyasındaki normal eğitim pencereleriyle yeniden eğitir; yanlış alarm oranı bağımsız test verisinde tekrar ölçülür. |
 | Pencere yapısı ve servis gecikmeleri nedeniyle tespit süresi 10 saniyeyi aşar | Pencere ve servis gecikmeleri ölçülür, başarısız sonuçlar raporlanır |
 | Dengesiz veri seti doğruluk değerini yanıltıcı hale getirir | Recall, precision, F1 ve FPR birlikte değerlendirilir |
 | Eğitim ve test verileri arasında veri sızıntısı oluşur | Zaman ve saldırı oturumu bazlı ayrım uygulanır |
