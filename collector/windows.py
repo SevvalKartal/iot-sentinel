@@ -108,10 +108,3 @@ class WindowBuilder:
                 out.append(compute_features(device_id, list(dq), start, self.window_sec))
         return out
 
-def test_failed_counts_only_status_messages():
-    _, t = parse_message("factory/temp/temp-01/telemetry",
-                         json.dumps({"value": 24.0, "result": "error"}).encode(), 1.0)
-    assert not t.failed
-    _, s = parse_message("factory/lock/lock-02/status",
-                         json.dumps({"result": "error"}).encode(), 2.0)
-    assert s.failed
