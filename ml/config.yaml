@@ -1,0 +1,8 @@
+# Bu dosya, Isolation Forest modelinin anomali tespiti için
+# kullanacağı eşik değerini saklar.
+# Python kodu bu değeri okuyarak modelin ürettiği anomali
+# puanını değerlendirir.
+# Eşik değerini değiştirmek için Python kodunu değil,
+# bu dosyadaki değeri güncellemek yeterlidir.
+
+threshold: 0.0
