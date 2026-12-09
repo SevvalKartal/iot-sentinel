@@ -1,100 +1,59 @@
+"""Isolation Forest'i gerçek normal pencerelerle eğitir ve eşiği doğrulama setinden seçer.
 
+Çalıştırma (depo kökünden):  python -m ml.train
+"""
 from pathlib import Path
 
 import joblib
 import numpy as np
-import pandas as pd
 import yaml
 from sklearn.ensemble import IsolationForest
 
 from .features import prepare_model_features
+from .splits import load_windows, split_windows
 
-ML_DIR = Path(__file__).resolve().parent
-ROOT = ML_DIR.parent
+ML_DIR = Path(__file__).parent
+MODEL_PATH = ML_DIR / "model.joblib"
+CONFIG_PATH = ML_DIR / "config.yaml"
 
-with open(ML_DIR / "config.yaml", "r", encoding="utf-8") as file:
-    CFG = yaml.safe_load(file)
+N_ESTIMATORS = 200
 
-DATA_PATH = ROOT / "dataset" / "windows_labeled.csv"
-
-
-def load_and_split_data():
-    """Veriyi zaman sırasına göre eğitim ve test olarak ayırır."""
-    df = pd.read_csv(DATA_PATH)
-
-    required_columns = {"label", "window_start"}
-    if not required_columns.issubset(df.columns):
-        raise ValueError("CSV dosyasında gerekli sütunlar bulunamadı.")
-
-    df["window_start"] = pd.to_numeric(
-        df["window_start"], errors="raise"
-    )
-
-    timestamps = np.sort(df["window_start"].unique())
-    split_index = int(len(timestamps) * 0.8)
-    split_index = max(1, min(split_index, len(timestamps) - 1))
-    split_time = timestamps[split_index]
-
-    train_df = df[df["window_start"] < split_time].copy()
-    test_df = df[df["window_start"] >= split_time].copy()
-
-    normal_train_df = train_df[
-        train_df["label"] == "normal"
-    ].copy()
-
-    return normal_train_df, test_df
+# Doğrulama setindeki normal pencerelerin en fazla bu oranı anomali sayılacak şekilde eşik seçilir.
+# 0.001 = 1000 normal pencerenin 1'i. contamination parametresi kullanılmaz ("auto"):
+# o, eğitimdeki normal pencerelerin sabit bir yüzdesini zorla anomali sayardı.
+TARGET_FPR = 0.05
 
 
 def train():
-    normal_train_df, test_df = load_and_split_data()
+    df = load_windows()
+    parts = split_windows(df)
 
-    X_train = prepare_model_features(normal_train_df)
-
-    print("Eğitim veri boyutu:", X_train.shape)
-    print("Test veri boyutu:", test_df.shape)
-    print("Eğitimde kullanılan etiket: yalnızca normal")
+    X_train = prepare_model_features(parts["train"])
+    X_val = prepare_model_features(parts["val"])
+    print(f"Eğitim (normal): {len(X_train)}, doğrulama (normal): {len(X_val)}")
 
     model = IsolationForest(
-        n_estimators=200,
-        contamination=0.05,
+        n_estimators=N_ESTIMATORS,
+        contamination="auto",
         random_state=42,
     )
-
     model.fit(X_train)
 
-    raw_scores = -model.decision_function(X_train)
+    # decision_function: yüksek = normal, düşük = anomali. Eşiğin altı anomali sayılır.
+    val_scores = model.decision_function(X_val)
+    threshold = float(np.quantile(val_scores, TARGET_FPR))
+    print(f"Eşik (doğrulama normal skorlarının %{TARGET_FPR * 100:.2f} yüzdeliği): {threshold:.4f}")
 
-    lo = float(np.min(raw_scores))
-    hi = float(np.max(raw_scores))
-
-    if hi <= lo:
-        hi = lo + 1e-9
-
-        # Isolation Forest karar sınırını normalize et.
-    threshold = float(
-        np.clip(
-            (0.0 - lo) / (hi - lo),
-            0,
-            1,
+    joblib.dump(model, MODEL_PATH)
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        f.write(
+            "# Isolation Forest eşiği: decision_function < threshold ise pencere anomali sayılır.\n"
+            "# python -m ml.train tarafından doğrulama normal pencerelerinden üretilir.\n"
         )
-    )
+        yaml.safe_dump({"threshold": threshold, "target_fpr": TARGET_FPR}, f)
 
-    model_bundle = {
-        "model": model,
-        "lo": lo,
-        "hi": hi,
-        "thr": threshold,
-    }
-
-    model_path = ROOT / CFG["model_path"]
-    model_path.parent.mkdir(parents=True, exist_ok=True)
-
-    joblib.dump(model_bundle, model_path)
-
-    print(f"Model kaydedildi: {model_path}")
-    print(f"Eğitim normal pencere sayısı: {len(normal_train_df)}")
-    print(f"Test pencere sayısı: {len(test_df)}")
-    print(f"Anomali eşiği: {threshold:.4f}")
+    print(f"Model kaydedildi: {MODEL_PATH}")
+    print(f"Eşik kaydedildi:  {CONFIG_PATH}")
 
 
 if __name__ == "__main__":

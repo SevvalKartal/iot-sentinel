@@ -1,3 +1,4 @@
-
-# Isolation Forest model dosyasının konumu
-model_path: ml/model.joblib
+# Isolation Forest eşiği: decision_function < threshold ise pencere anomali sayılır.
+# python -m ml.train tarafından doğrulama normal pencerelerinden üretilir.
+target_fpr: 0.05
+threshold: -0.09987988862943212

@@ -1,149 +1,81 @@
+"""Eğitilmiş modeli test setinde değerlendirir (pencere bazlı).
 
+Test seti: eğitimde ve eşik seçiminde kullanılmayan normal pencereler + tüm saldırı pencereleri.
+Çalıştırma (depo kökünden):  python -m ml.evaluate
+"""
 from pathlib import Path
 
 import joblib
-import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
 import yaml
 from sklearn.metrics import (
     accuracy_score,
+    confusion_matrix,
+    f1_score,
     precision_score,
     recall_score,
-    f1_score,
-    confusion_matrix,
-    ConfusionMatrixDisplay,
 )
 
 from .features import prepare_model_features
-from .train import load_and_split_data
+from .splits import load_windows, split_windows
 
-ML_DIR = Path(__file__).resolve().parent
-ROOT = ML_DIR.parent
+ML_DIR = Path(__file__).parent
+MODEL_PATH = ML_DIR / "model.joblib"
+CONFIG_PATH = ML_DIR / "config.yaml"
 
-with open(ML_DIR / "config.yaml", "r", encoding="utf-8") as file:
-    CFG = yaml.safe_load(file)
+STEP_SECONDS = 5  # collector pencere adımı
 
 
 def evaluate():
-    # Gerçek veri setinin zaman bazlı test bölümünü al
-    _, test_df = load_and_split_data()
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError("model.joblib yok. Önce `python -m ml.train` çalıştırın.")
 
-    # Eğitilmiş modeli ve eşik bilgilerini yükle
-    model_path = ROOT / CFG["model_path"]
-    if not model_path.exists():
-        raise FileNotFoundError(
-            "Model bulunamadı. Önce python -m ml.train komutunu çalıştırın."
-        )
+    model = joblib.load(MODEL_PATH)
+    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+        threshold = float(yaml.safe_load(f)["threshold"])
 
-    bundle = joblib.load(model_path)
+    df = load_windows()
+    test = split_windows(df)["test"]
 
-    model = bundle["model"]
-    lo = bundle["lo"]
-    hi = bundle["hi"]
-    threshold = bundle["thr"]
+    y_true = (test["label"] == "attack").astype(int).to_numpy()
+    scores = model.decision_function(prepare_model_features(test))
+    y_pred = (scores < threshold).astype(int)
 
-    # Gerçek etiketler: normal=0, saldırı=1
-    y_true = (test_df["label"] == "attack").astype(int)
-
-    # Yalnızca 12 sayısal özellik
-    X_test = prepare_model_features(test_df)
-
-    # Anomali puanlarını eğitimdeki yöntemle normalize et
-    raw_scores = -model.decision_function(X_test)
-
-    scores = np.clip(
-        (raw_scores - lo) / (hi - lo + 1e-9),
-        0,
-        1,
-    )
-
-    y_pred = (scores > threshold).astype(int)
-
-    # Genel metrikler
     accuracy = accuracy_score(y_true, y_pred)
     precision = precision_score(y_true, y_pred, zero_division=0)
     recall = recall_score(y_true, y_pred, zero_division=0)
     f1 = f1_score(y_true, y_pred, zero_division=0)
+    tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
+    fpr = fp / (fp + tn) if (fp + tn) else 0.0
 
-    cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
-    tn, fp, fn, tp = cm.ravel()
+    print(f"Test: {int((y_true == 0).sum())} normal, {int((y_true == 1).sum())} saldırı penceresi")
+    print(f"Karışıklık matrisi: TN={tn} FP={fp} FN={fn} TP={tp}")
 
-    fpr = fp / (fp + tn) if (fp + tn) > 0 else 0
-
-    print("\n=== TEST VERİSİ ===")
-    print(f"Test pencere sayısı: {len(test_df)}")
-    print(f"Normal pencere: {(y_true == 0).sum()}")
-    print(f"Saldırı penceresi: {(y_true == 1).sum()}")
-
-    print("\n=== GENEL DEĞERLENDİRME ===")
-    print(f"Accuracy : {accuracy:.3f}")
-    print(f"Precision: {precision:.3f}")
-    print(f"Recall   : {recall:.3f}")
-    print(f"F1 Score : {f1:.3f}")
-    print(f"FPR      : {fpr:.3f}")
-
-    print("\n=== HEDEF KARŞILAŞTIRMASI ===")
-
+    print("\n=== HEDEF KARŞILAŞTIRMASI (pencere bazlı) ===")
     targets = [
-        ("Accuracy", accuracy, 0.95, ">="),
-        ("Recall", recall, 0.90, ">="),
-        ("FPR", fpr, 0.05, "<="),
+        ("Doğruluk (Ö1)", accuracy, 0.95, ">="),
+        ("Duyarlılık / recall (Ö2)", recall, 0.90, ">="),
+        ("Yanlış alarm oranı, FPR (Ö3)", fpr, 0.05, "<="),
+        ("F1 (Ö6)", f1, 0.90, ">="),
     ]
+    for name, value, target, op in targets:
+        ok = value >= target if op == ">=" else value <= target
+        print(f"{name}: %{value * 100:.2f} | Hedef {op} %{target * 100:.0f} | {'Karşılandı' if ok else 'Karşılanmadı'}")
+    print(f"Precision: {precision:.3f}")
 
-    for name, value, target, operator in targets:
-        passed = (
-            value >= target if operator == ">="
-            else value <= target
-        )
-        status = "Karşılandı" if passed else "Karşılanmadı"
-
-        print(
-            f"{name}: %{value * 100:.2f} | "
-            f"Hedef: {operator} %{target * 100:.0f} | {status}"
-        )
-
-    # Saldırı türlerine göre değerlendirme
-    print("\n=== SALDIRI TÜRÜNE GÖRE DEĞERLENDİRME ===")
-    print(f"{'Saldırı Türü':<22} {'Toplam':<10} {'Tespit':<10} {'Recall':<10}")
-
-    attack_types = test_df.loc[
-        test_df["label"] == "attack",
-        "attack_type",
-    ].dropna().unique()
-
-    for attack_type in attack_types:
-        mask = (
-            (test_df["label"] == "attack")
-            & (test_df["attack_type"] == attack_type)
-        )
-
-        total = int(mask.sum())
-        detected = int(y_pred[mask.to_numpy()].sum())
-        attack_recall = detected / total if total else 0
-
-        print(
-            f"{attack_type:<22} "
-            f"{total:<10} "
-            f"{detected:<10} "
-            f"{attack_recall:.3f}"
-        )
-
-    # Karışıklık matrisi
-    display = ConfusionMatrixDisplay(
-        confusion_matrix=cm,
-        display_labels=["Normal", "Attack"],
+    # Ankette katılımcıların %62'si günde 2-5 yanlış alarmı kabul edilebilir buldu.
+    windows_per_day = (86400 / STEP_SECONDS) * df["device_id"].nunique()
+    print(
+        f"\nTahmini yanlış alarm: günde ~{fpr * windows_per_day:.0f} pencere "
+        f"({df['device_id'].nunique()} cihaz, {STEP_SECONDS} sn adım). Ardışık pencereler tek olay sayılırsa daha azdır."
     )
 
-    display.plot(values_format="d")
-    plt.title("IoT Sentinel - Confusion Matrix")
-    plt.tight_layout()
-
-    output_path = ML_DIR / "confusion_matrix.png"
-    plt.savefig(output_path, dpi=150)
-    plt.close()
-
-    print(f"\nKarışıklık matrisi kaydedildi: {output_path}")
+    print("\n=== SALDIRI TÜRÜNE GÖRE (yalnız ML) ===")
+    print(f"{'Tür':<20} {'Toplam':<8} {'Tespit':<8} {'Recall':<8}")
+    for attack_type in sorted(test.loc[test["label"] == "attack", "attack_type"].unique()):
+        mask = (test["attack_type"] == attack_type).to_numpy()
+        total = int(mask.sum())
+        detected = int(y_pred[mask].sum())
+        print(f"{attack_type:<20} {total:<8} {detected:<8} {detected / total:.3f}")
 
 
 if __name__ == "__main__":
