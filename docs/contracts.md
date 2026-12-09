@@ -45,6 +45,9 @@ rules.evaluate(window: dict) -> dict   # {"hit": bool, "attack_type": str | None
 ml.predict(window: dict) -> dict       # {"anomaly": bool, "score": float}
 decision.decide(rule: dict, ml: dict) -> dict  # {"risk_level": "low"|"medium"|"high", "attack_type": str | None}
 ```
+
+ML modülünün `score` değeri `-decision_function` olarak verilir: yüksek değer daha anormal demektir. `anomaly` ise `decision_function` değeri `ml/config.yaml`'daki eşiğin altındaysa `true` olur. Eşik doğrulama kümesindeki normal pencerelerden seçilir, test verisine bakılmaz.
+
 İlk karar kuralı: yalnız kural tetiklenirse orta; yalnız ML anomali derse orta; ikisi de derse yüksek; ikisi de sessizse düşük.
 
 ## 6. Veri tabanı ve API (SQLite, `data/sentinel.db`)
