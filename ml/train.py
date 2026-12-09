@@ -19,8 +19,10 @@ CONFIG_PATH = ML_DIR / "config.yaml"
 N_ESTIMATORS = 200
 
 # Doğrulama setindeki normal pencerelerin en fazla bu oranı anomali sayılacak şekilde eşik seçilir.
-# 0.001 = 1000 normal pencerenin 1'i. contamination parametresi kullanılmaz ("auto"):
-# o, eğitimdeki normal pencerelerin sabit bir yüzdesini zorla anomali sayardı.
+# 0.05: planlama hedefi (yanlış alarm <= %5). Daha düşük değer (örn. 0.001 = 1000 normal pencerenin 1'i)
+# yanlış alarmı azaltır ama duyarlılığı düşürebilir; ml/sweep.py ile denenir.
+# contamination parametresi kullanılmaz ("auto"): o, eğitimdeki normal pencerelerin
+# sabit bir yüzdesini zorla anomali sayardı.
 TARGET_FPR = 0.05
 
 
