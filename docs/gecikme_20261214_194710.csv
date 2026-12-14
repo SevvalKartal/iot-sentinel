@@ -1,0 +1,11 @@
+deneme,durum,gecikme_sn,olay_ts,risk,mesaj
+1,gecerli,3.23,2026-12-14T16:47:16Z,high,temp-01: flood (kural + ML) msg_rate=5.2
+2,gecerli,3.64,2026-12-14T16:48:01Z,high,temp-01: flood (kural + ML) msg_rate=6.2
+3,gecerli,4.56,2026-12-14T16:48:46Z,high,temp-01: flood (kural + ML) msg_rate=7.9
+4,gecerli,2.07,2026-12-14T16:49:31Z,high,temp-01: flood (kural + ML) msg_rate=2.6
+5,gecerli,2.98,2026-12-14T16:50:16Z,high,temp-01: flood (kural + ML) msg_rate=4.5
+6,gecerli,2.09,2026-12-14T16:51:00Z,high,temp-01: flood (kural + ML) msg_rate=3.2
+7,gecerli,6.52,2026-12-14T16:51:51Z,high,temp-01: flood (kural + ML) msg_rate=11.6
+8,gecerli,4.42,2026-12-14T16:52:31Z,high,temp-01: flood (kural + ML) msg_rate=7.4
+9,gecerli,2.79,2026-12-14T16:53:16Z,high,temp-01: flood (kural + ML) msg_rate=4.0
+10,gecerli,4.54,2026-12-14T16:54:00Z,high,temp-01: flood (kural + ML) msg_rate=7.7
