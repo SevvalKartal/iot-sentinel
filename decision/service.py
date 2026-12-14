@@ -51,8 +51,14 @@ def main() -> None:
     client.connect(os.getenv("MQTT_HOST", "localhost"), int(os.getenv("MQTT_PORT", "1883")))
     client.loop_start()
     try:
+        next_tick = time.monotonic() + args.step
         while True:
-            time.sleep(args.step)
+            delay = next_tick - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            else:
+                next_tick = time.monotonic()  # geride kalındıysa kaymayı biriktirme
+            next_tick += args.step
             for window in builder.flush(time.time()):
                 process_window(window, evaluate, predict, sink, emit_low=args.all)
     except KeyboardInterrupt:
