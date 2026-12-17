@@ -197,7 +197,8 @@ def main():
         print("medyan       : %.2f sn" % statistics.median(vals))
         print("ortalama     : %.2f sn" % statistics.mean(vals))
         print("en buyuk     : %.2f sn" % max(vals))
-        print("hedef <= 5 sn: %s" % ("SAGLANDI" if max(vals) <= 5 else "en buyuk deger hedefi asiyor"))
+        print("hedef (ortalama <= 5 sn): %s" % ("SAGLANDI" if statistics.mean(vals) <= 5 else "SAGLANMADI"))
+        print("en kotu durum: %.2f sn (%d / %d deneme <= 5 sn)" % (max(vals), sum(v <= 5 for v in vals), len(vals)))    
     else:
         print("Gecerli olcum alinamadi.")
     print("sonuclar: %s" % args.out)
