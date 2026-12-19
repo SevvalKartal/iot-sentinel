@@ -7,4 +7,5 @@ __pycache__/
 .ruff_cache/
 .env
 data/
-dataset/
+dataset/*
+!dataset/windows_labeled.csv

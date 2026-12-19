@@ -82,7 +82,11 @@ function renderAttackChart(events) {
     const attackCounts = {};
 
     significantEvents.forEach(event => {
-        const attackType = event.attack_type || "bilinmeyen";
+        const attackType =
+            event.attack_type ||
+            (event.message?.includes("(ML)")
+                ? "ML anomalisi"
+                : "bilinmeyen");
 
         attackCounts[attackType] =
             (attackCounts[attackType] || 0) + 1;
@@ -160,13 +164,18 @@ async function loadEvents() {
         events.forEach(event => {
             const row = document.createElement("tr");
 
+            const attackType =
+                event.risk_level === "low"
+                    ? "-"
+                    : (event.attack_type || "bilinmeyen");
+
             const values = [
                 event.ts,
                 event.device_id,
-                event.attack_type || "bilinmeyen",
+                attackType,
                 event.rule_score,
                 event.ml_score
-            ];
+           ];
 
             values.forEach(value => {
                 const cell = document.createElement("td");
