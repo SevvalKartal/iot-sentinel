@@ -27,3 +27,9 @@ ESOGÜ Bilgisayar Mühendisliği, Tasarım Süreçleri dersi dönem projesi.
 - Dal adı: `feat/<klasör>-<kısa-ad>`. Commit mesajı İngilizce: `feat:`, `fix:`, `docs:`.
 - Yalnızca kendi klasöründe çalış. Ortak dosyalar (`docs/contracts.md`, `docker-compose.yml`, `requirements.txt`) için önce sahibine haber ver.
 - Ortak sözleşmeler: `docs/contracts.md`.
+
+### ML modeli
+`ml/model.joblib` git'te tutulmaz. ML ile çalıştırmadan önce modeli eğitin:
+
+    python -m ml.train
+    python -m ml.evaluate
