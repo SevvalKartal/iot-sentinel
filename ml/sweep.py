@@ -10,7 +10,7 @@ from .features import prepare_model_features
 from .splits import load_windows, split_windows
 from .train import MODEL_PATH
 
-TARGETS = [0.001, 0.005, 0.01, 0.02, 0.03, 0.05]
+TARGETS = [0.001, 0.005, 0.01, 0.02, 0.03, 0.035, 0.04, 0.045, 0.05]
 STEP_SECONDS = 5
 
 

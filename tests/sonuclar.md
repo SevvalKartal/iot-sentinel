@@ -1,0 +1,163 @@
+# Test Sonuçları (ara rapor)
+
+> Durum: ara rapor. Ölçülmeyen her şey "Bekliyor" yazılıdır ve başarılı sayılmaz (plan.md §9). Bekleyen testler §8'dedir; yürütüldükçe bu dosya güncellenir.
+> Hazırlayan: Birce Oğuz · Tarih: 2026-12-20 · İlgili issue: #9, #36
+
+## 1. Özet: hedefler
+
+| Hedef | Koşul | Ölçüm | Durum |
+|---|---|---|---|
+| Ö1 Doğruluk | ≥ %95 | Kurallar %100,00; ML / Hibrit(OR) %97,67 | Karşılandı (pencere bazlı, offline) |
+| Ö2 Duyarlılık (recall) | ≥ %90 | Hepsi %100 | Karşılandı (offline) |
+| Ö3 Yanlış alarm (FPR) | ≤ %5 | Kurallar %0; ML / Hibrit(OR) %2,70 | Karşılandı (offline) |
+| Ö4 Tespit süresi | ≤ 10 sn (rapordaki daha sıkı ölçüt: ortalama ≤ 5 sn) | Canlı, yalnız kurallar: 25/25 tur tespit, tür ortalamaları 1,6–4,0 sn, en uzun tek tur 5,8 sn (§7a) | Karşılandı, iki ölçüte göre de (kural katmanı, ML'siz) |
+| Ö5 Saldırı türü | 5 türün tamamı | Offline: 5/5 tür recall 1,000. Canlı: 5/5 türde alarm üretildi, ilk alarmın tür etiketi 25 turun 21'inde doğru | Karşılandı (etiket doğruluğu kısmi, §7a) |
+| Ö6 F1 | ≥ %90 | Kurallar %100; ML / Hibrit(OR) %92,06 | Karşılandı (offline) |
+
+Ö4 notu: `tests/plan.md` ve güvenlik gereksinimleri belgesi hedefi "≤ 10 sn", proje raporu "ortalama ≤ 5 sn" olarak yazıyor. Ölçüm ikisini de sağlıyor: her türün ortalaması 5 sn'nin altında; tek tek turlarda 5 sn'yi aşan tek değer 5,8 sn (spoofed_id), bu da 10 sn sınırının içinde.
+
+## 2. Yöntem ve veri
+
+- Veri: `dataset/windows_labeled.csv`; pencere 10 sn, adım 5 sn (veriden ölçüldü: tüm cihazlarda 5,00 sn), 20 cihaz.
+- Bölme (`ml/splits.py`): her cihazın normal pencereleri zamana göre %60 eğitim / %20 doğrulama / %20 test (PURGE=2). Saldırı pencereleri yalnızca testte.
+- Test kümesi: 1668 normal + 261 saldırı = 1929 pencere.
+- Medium + high = alarm, low = normal.
+- ML eşiği doğrulama (validation) normal skorlarının `TARGET_FPR` kantilinden seçilir. Eşik test saldırılarına bakılarak seçilmedi.
+- Tekrar üretim: `python -m ml.train`, `python -m ml.evaluate`, `python -m ml.sweep`, `python -m ml.analyze`.
+
+## 3. Birim testler
+
+| ID | Senaryo | Beklenen | Gerçekleşen | Durum |
+|---|---|---|---|---|
+| T-01 | `python -m pytest -q` (main + PR #39) | Tümü geçer | 106 passed, 1 warning (httpx deprecation, zararsız) | Geçti |
+| T-02 | `tests/test_rules.py` (5 saldırı türü + normal) | 20 test geçer | 20 passed | Geçti |
+| T-03 | `tests/test_integration.py`: Collector → Rules → Decision (PR #39) | 11 test geçer | 11 passed | Geçti |
+
+T-03 kapsamı: normal trafik (low, sink'e gitmez), 5 saldırı türü (kural → medium), kural + ML → high, yalnız ML → medium (`attack_type` boş), cihaz izolasyonu, iki meşru admin (bilinen `spoofed_id` yanlış alarmı). ML bu testte sahte fonksiyonla temsil edilir; MQTT broker kullanılmaz.
+
+## 4. Yapılandırma karşılaştırması (test kümesi, eşik: hedef FPR 0,05)
+
+| Yapılandırma | TN | FP | FN | TP | Doğruluk | Precision | Recall | F1 | FPR |
+|---|---|---|---|---|---|---|---|---|---|
+| Yalnız kurallar | 1668 | 0 | 0 | 261 | %100,00 | %100,00 | %100,00 | %100,00 | %0,00 |
+| Yalnız ML | 1623 | 45 | 0 | 261 | %97,67 | %85,29 | %100,00 | %92,06 | %2,70 |
+| Hibrit (OR) | 1623 | 45 | 0 | 261 | %97,67 | %85,29 | %100,00 | %92,06 | %2,70 |
+| Hibrit (AND) | 1668 | 0 | 0 | 261 | %100,00 | %100,00 | %100,00 | %100,00 | %0,00 |
+
+Yorum: Bu veride hibrit (OR), kurallardan daha iyi değil; ML eklenince yalnızca 45 yanlış alarm geldi. Plan beklentisinin tersi, açıkça raporlanmalı (bkz. §9).
+
+## 5. Saldırı türüne göre recall (test)
+
+| Tür | Pencere | Kurallar | ML | Hibrit (OR) |
+|---|---|---|---|---|
+| flood | 61 | 1,000 | 1,000 | 1,000 |
+| value_spoof | 50 | 1,000 | 1,000 | 1,000 |
+| unauthorized_cmd | 50 | 1,000 | 1,000 | 1,000 |
+| brute_force | 50 | 1,000 | 1,000 | 1,000 |
+| spoofed_id | 50 | 1,000 | 1,000 | 1,000 |
+
+Kurallar doğrulama normal verisinde 0/1628 yanlış alarm verdi.
+
+## 6. Eşik taraması (#36), test kümesi, eşikler doğrulamadan
+
+| Hedef FPR | Eşik | Test FPR | Recall | Yanlış alarm penceresi / gün |
+|---|---|---|---|---|
+| 0,001 | -0,274 | %0,30 | 0,000 | 1036 |
+| 0,005 | -0,261 | %0,36 | 0,000 | 1243 |
+| 0,010 | -0,250 | %0,54 | 0,000 | 1865 |
+| 0,020 | -0,224 | %1,62 | 0,153 | 5594 |
+| 0,030 | -0,208 | %2,04 | 0,736 | 7045 |
+| 0,035 | -0,132 | %2,28 | 1,000 | 7873 |
+| 0,040 | -0,110 | %2,46 | 1,000 | 8495 |
+| 0,045 | -0,104 | %2,58 | 1,000 | 8909 |
+| 0,050 | -0,100 | %2,70 | 1,000 | 9324 |
+
+- 0,030 ile 0,035 arasında recall uçurumu var (0,030'da flood recall 0).
+- Yalnız eşik düşürmek yanlış alarmı en fazla yaklaşık %9–16 azaltıyor. Tek başına yeterli değil.
+- Karar: eşik hedefi 0,05'te kaldı (`ml/config.yaml` değişmedi). 0,04 yanlış alarm penceresini yalnızca 45 → 41, k=1 olayını 29 → 25 azaltıyor; k=2 ve k=3'te iki eşik aynı sonucu veriyor. Asıl azalma ardışık pencere kuralından geliyor (§7).
+- Uyarı: günlük değerler ~7 dk'lık test normal verisinden (cihaz başına 1668 pencere toplam) ekstrapolasyondur, kaba tahmindir.
+
+## 7. Ardışık pencere kuralı (karar: k=3, PR #41)
+
+ML-tek alarmların (kural sessiz) aynı cihazda k ardışık pencere sürmesi şartı. Offline hesap, `python -m ml.analyze`, test normali (k bu tabloya bakılarak seçildi):
+
+| k | Yanlış alarm olayı | Olay/gün (kaba) | Yakalanan saldırı bölümü | Ek gecikme |
+|---|---|---|---|---|
+| 1 | 29 | 6005 | 26/26 | 0 sn |
+| 2 | 16 | 3313 | 26/26 | 5 sn |
+| 3 | 0 | 0 | 26/26 | 10 sn |
+
+Bağımsız kontrol (`python -m ml.analyze`, bölüm 5): doğrulama normali her cihazda zamana göre ikiye bölündü. Eşik ilk yarıdan seçildi (774 pencere, eşik -0,1072); yanlış alarm olayları ikinci yarıda sayıldı (774 pencere, cihaz başına ~3,2 dk; ML yanlış alarm penceresi 26, FPR %3,36). Bu sayım ne eşiğin seçildiği veriyle ne de k'nin seçildiği test verisiyle aynıdır. Doğrulamada saldırı penceresi olmadığından yakalama burada ölçülemez.
+
+| k | Yanlış alarm olayı | Olay/gün (kaba) | En uzun seri |
+|---|---|---|---|
+| 1 | 17 | 7586 | 2 |
+| 2 | 9 | 4016 | 2 |
+| 3 | 0 | 0 | 2 |
+
+Karşılaştırma için (bağımsız değil; `python -m ml.analyze`, bölüm 5'in ikinci tablosu): aynı kural, eşiğin seçildiği tam doğrulama verisinde (1628 pencere) k=1: 52, k=2: 27, k=3: 2 olay verdi; en uzun seri 4 pencere.
+
+Sonuç: k=3 her üç kümede yanlış alarm olayını büyük oranda azaltıyor (test 29 → 0, bağımsız yarı 17 → 0, tam doğrulama 52 → 2). Ancak örnekler kısa (cihaz başına 3–7 dk) ve tam doğrulamada 4 pencerelik bir seri görüldüğü için "k=3 ile sıfır yanlış alarm" genellenemez; uzun normal trafik ölçümü (T-13) gerekli.
+
+Canlı karşılaştırma (Şevval, 23.12.2026 ~18:05–18:10): `docker-compose` simülatörü (`--devices 20`: 10 temp, 5 lock, 5 hvac), saldırı başlatılmadı. Aynı broker trafiği üzerinde üç `decision.service` süreci aynı anda çalıştı (`--ml-confirm 1`, `2`, `3`), eşik 0,05; 5 dk, tek koşu. Sayılan: logdaki `"risk_level": "medium"` satırları, yani birleştirilmiş olay değil pencere sayısı. Bu yüzden offline olay sayılarıyla birebir kıyaslanamaz; yalnız yön tutarlıdır.
+
+| k | `medium` pencere (5 dk, saldırısız) |
+|---|---|
+| 1 | 37 |
+| 2 | 15 |
+| 3 | 0 |
+
+Gözlem: 10 sn pencere / 5 sn adımla tek bir olay iki ardışık pencereye düştüğü için k=2 tek olaylık yanlış alarmları süzemiyor; k=3 süzüyor (PR #41'deki canlı kontrolle aynı). Sınırlama: tek koşu, kısa süre, simülatör trafiği.
+
+Karar (Şevval, #36): k=3, eşik hedefi 0,05. Ek gecikme yalnız-ML alarm için ~10 sn (k−1 = 2 pencere × 5 sn); kural alarmı etkilenmez, gecikmesiz kalır. Uygulama: `decision.service --ml-confirm 3` (PR #41); `docker-compose.yml`'de bu parametre henüz yok.
+
+Yanlış alarmlar cihazlara eşit dağılmıyor: toplam 45 FP'nin en az 23'ü lock cihazlarında (lock-04: 10/86, lock-02: 6/76, lock-01: 4/66, lock-03: 3). Cihaz tipine göre ayrı ML modeli denenebilir.
+
+## 7a. Canlı tespit süresi (Ö4), 2026-12-20
+
+Kurulum: `docker compose up -d --build` (broker, api, decision, simulator 20 cihaz, panel), `main` dalının #37 (decision döngüsünün sabit adıma alınması) birleşmeden önceki hâli (80ebc61), 20 cihaz normal trafikte. #37 sonrası ölçüm tekrarlanmadı; döngü zamanlaması değiştiği için süreler biraz farklı çıkabilir. Her tür için 5 tur, `--duration 30`, turlar arası 20 sn. Süre = `labels.csv` `start_epoch` ile hedef cihazın `events` tablosundaki ilk `medium`/`high` olayın `ts` değeri farkı (`olc_tespit_suresi.py`).
+
+**Önemli:** Docker imajında `ml/model.joblib` yok, bu yüzden `decision` servisi yalnızca kural motoruyla çalıştı (tüm olaylarda `ml_score` 0,0). Bu ölçüm kural katmanının sonucudur, hibritin değil.
+
+| Tür | Hedef | Tur | Tespit | Ort (sn) | Min | Max | Durum |
+|---|---|---|---|---|---|---|---|
+| flood | temp-01 | 5 | 5/5 | 3,6 | 2,1 | 5,1 | Geçti |
+| value_spoof | temp-02 | 5 | 5/5 | 1,6 | 0,0 | 3,6 | Geçti |
+| unauthorized_cmd | lock-01 | 5 | 5/5 | 2,5 | 0,6 | 4,1 | Geçti |
+| brute_force | lock-01 | 5 | 5/5 | 3,3 | 1,2 | 4,5 | Geçti |
+| spoofed_id | lock-02 | 5 | 5/5 | 4,0 | 1,7 | 5,8 | Geçti |
+
+Notlar:
+- Olay zamanı saniye çözünürlüklü; ölçüm ±1 sn hassasiyetinde. 0,0 sn değeri, olayın saniyesinin saldırı başlangıcıyla aynı saniyeye düşmesinden gelir.
+- İlk alarmın tür etiketi 4/25 turda saldırı türünden farklı: unauthorized_cmd'nin 1 turunda `spoofed_id`, brute_force'un 3 turunda `unauthorized_cmd` (sonraki alarmlarda `brute_force`). Saldırı yine tespit edildi (Ö4 sağlanıyor), ama ilk alarmın tür etiketi her zaman doğru değil. Tür doğruluğu turun tüm alarmları üzerinden ayrıca incelenmedi.
+- API en fazla 100 olay döndürüyor; üç türde sonuç 100 olaya ulaştı. En eski turların ilk alarmı kesilmiş olabilir; bu durumda süre olduğundan uzun görünür (ölçüm kötümser yönde).
+- Hedef cihaz başına tek cihaz denendi (örn. brute_force/unauthorized_cmd yalnız lock-01).
+
+## 8. Bekleyen testler
+
+| ID | Senaryo | Beklenen | Durum |
+|---|---|---|---|
+| T-10 | Collector → Rules → Decision entegrasyon testi | Pencere → olay (low/medium/high) | Geçti (T-03) |
+| T-11 | Ö4 canlı tespit süresi, kurallar (ML'siz): 5 tür × 5 tur | Ortalama/min/max ≤ 10 sn | Geçti (§7a) |
+| T-11b | Ö4 canlı tespit süresi, hibrit (ML dahil) | Aynı | Bekliyor (model Docker imajında yok) |
+| T-12 | Flood ek deneme turu | Plan §ek tur | Bekliyor |
+| T-13 | Normal trafik testi (yalnız normal, 20 cihaz) | Yanlış alarm sayısı raporlanır | Kısmen: 5 dk canlı, saldırısız, k=1/2/3 karşılaştırması (§7); uzun ölçüm Bekliyor |
+| T-14 | İki meşru admin senaryosu | `spoofed_id` yanlış alarmı (bilinen sınırlama) | Birim düzeyinde doğrulandı (T-03); canlı ölçüm Bekliyor |
+| T-15 | Panel manuel testleri P1–P9 | Hepsi geçer | Bekliyor |
+| T-16 | Yük testi 20 cihaz (mümkünse 50) | Gecikme/kayıp raporlanır | Bekliyor |
+| T-17 | Eşik/k kararı sonrası yeniden ölçüm (önce/sonra) | Karar tablosu güncellenir | Offline yapıldı (§6–§7); canlı ölçüm (`--ml-confirm 3`) Bekliyor |
+
+## 9. Karşılanmayan hedefler ve sınırlamalar
+
+- Ö4 yalnız kural katmanı için canlı ölçüldü (ML modeli imajda olmadığından); hibrit için ölçüm bekliyor.
+- Canlı ölçümde ilk alarmın tür etiketi 4/25 turda yanlıştı (§7a).
+- Kuralların %100'ü beklenen bir sonuç: saldırılar kendi yazdığımız belirgin senaryolar ve kurallar bunlara göre yazıldı. Gerçek dünyadaki başarıyı temsil etmez.
+- ML'in asıl değeri (bilinmeyen saldırılar) bu veri setiyle ölçülemiyor; tüm saldırı türleri kurallarca da yakalanıyor.
+- Hibrit (OR) bu veride tek başına kurallardan iyi değil; yanlış alarm ekliyor.
+- Test normal verisi kısa (~7 dk/cihaz); günlük yanlış alarm değerleri kaba ekstrapolasyon.
+- Yanlış alarmlar lock cihazlarında yoğunlaşıyor.
+- `spoofed_id` kuralı, iki meşru admin aynı anda bağlanırsa yanlış alarm verir (bilinen sınırlama).
+- `ml/model.joblib` gitignore'da, Docker imajında yok (Abdulsamet'in notu); canlı testten önce çözülmeli.
+- Saldırı pencereleri yalnızca test kümesinde var; doğrulama kümesinde saldırı yok. Eşik doğrulama normal verisinden seçilse de, hangi hedef FPR'nin ve hangi k değerinin saldırıları kaçırmadığına test kümesine bakılarak karar verildi (§6–§7). Bu seçim, test kümesinden bağımsız bir saldırı verisiyle doğrulanamadı; bu yüzden §6–§7'deki recall değerleri iyimser olabilir. Yanlış alarm tarafı ise doğrulama normalinde bağımsız olarak kontrol edildi (§7).
+- k=3, ML'in 3 pencereden kısa süren (tek ya da iki pencerelik) gerçek bir anomalisini de süzer: kural motorunun yakalamadığı kısa süreli bir saldırı alarm üretmez. Kural motorunun tanıdığı 5 saldırı türü bundan etkilenmez.
+- k=3 ile yalnız-ML alarm ~10 sn geç verilir; pencerenin dolma süresi de eklenince kuralın tanımadığı bir saldırıda tespit 10 sn'yi aşabilir (Ö4 yalnız kural katmanı için ölçüldü).
