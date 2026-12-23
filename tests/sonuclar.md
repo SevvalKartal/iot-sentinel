@@ -1,4 +1,4 @@
-﻿# Test Sonuçları (ara rapor)
+# Test Sonuçları (ara rapor)
 
 > Durum: ara rapor. Ölçülmeyen her şey "Bekliyor" yazılıdır ve başarılı sayılmaz (plan.md §9). Bekleyen testler §8'dedir; yürütüldükçe bu dosya güncellenir.
 > Hazırlayan: Birce Oğuz · Tarih: 2026-12-20 · İlgili issue: #9, #36

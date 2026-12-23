@@ -1,4 +1,4 @@
-﻿"""Eşik taraması: hedef FPR'a göre eşik DOĞRULAMA normalinden seçilir, test seti yalnızca ölçer.
+"""Eşik taraması: hedef FPR'a göre eşik DOĞRULAMA normalinden seçilir, test seti yalnızca ölçer.
 
 Çalıştırma (depo kökünden):  python -m ml.sweep
 Hiçbir dosya yazmaz; model.joblib ve config.yaml'a dokunmaz.
