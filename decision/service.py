@@ -13,7 +13,7 @@ import time
 
 from collector.main import build_client
 from collector.windows import WindowBuilder
-from decision.core import process_window
+from decision.core import MlConfirmer, process_window
 from decision.sink import make_api_sink, print_sink
 
 
@@ -41,10 +41,15 @@ def main() -> None:
     ap.add_argument("--step", type=float, default=5.0)
     ap.add_argument("--api", action="store_true", help="olayları API'ye de yolla")
     ap.add_argument("--all", action="store_true", help="low olayları da yaz")
+    ap.add_argument("--ml-confirm", type=int, default=1,
+                help="yalnız-ML alarmı için gereken ardışık pencere sayısı (1 = kapalı)")
     args = ap.parse_args()
 
     evaluate, predict = load_evaluate(), load_predict()
     sink = make_api_sink() if args.api else print_sink
+    confirmer = MlConfirmer(args.ml_confirm, max_gap=1.5 * args.step)
+    if confirmer.k > 1:
+        print(f"[decision] yalnız-ML alarmı {confirmer.k} ardışık pencere gerektirir")
 
     builder = WindowBuilder(args.window)
     client = build_client(builder)
@@ -60,7 +65,7 @@ def main() -> None:
                 next_tick = time.monotonic()  # geride kalındıysa kaymayı biriktirme
             next_tick += args.step
             for window in builder.flush(time.time()):
-                process_window(window, evaluate, predict, sink, emit_low=args.all)
+                process_window(window, evaluate, predict, sink, emit_low=args.all, confirmer=confirmer)
     except KeyboardInterrupt:
         print("\n[decision] durduruldu")
     finally:

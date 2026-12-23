@@ -49,3 +49,63 @@ def test_medium_and_high_are_sent():
     sent = []
     process_window(WINDOW, lambda w: HIT, lambda w: ANOM, sent.append)
     assert sent[0]["risk_level"] == "high"
+
+from decision.core import MlConfirmer
+
+
+def feed(conf, dev, anomalous, rule=NO_HIT, start=None, sent=None):
+    window = {"device_id": dev, "msg_rate": 0.2}
+    if start is not None:
+        window["window_start"] = start
+    ml = ANOM if anomalous else NORMAL
+    sink = sent.append if sent is not None else (lambda e: None)
+    return process_window(window, lambda w: rule, lambda w: ml, sink, confirmer=conf)
+
+
+def test_confirm_1_keeps_old_behaviour():
+    assert feed(MlConfirmer(1), "temp-10", True)["risk_level"] == "medium"
+
+
+def test_ml_only_needs_k_consecutive_windows():
+    conf, sent = MlConfirmer(3), []
+    levels = [feed(conf, "temp-10", True, sent=sent)["risk_level"] for _ in range(3)]
+    assert levels == ["low", "low", "medium"]
+    assert len(sent) == 1 and "bilinmeyen (ML)" in sent[0]["message"]
+
+
+def test_streak_resets_when_ml_is_silent():
+    conf = MlConfirmer(2)
+    feed(conf, "temp-10", True)
+    feed(conf, "temp-10", False)
+    assert feed(conf, "temp-10", True)["risk_level"] == "low"
+
+
+def test_rule_hit_is_not_delayed():
+    ev = feed(MlConfirmer(3), "temp-01", True, rule=HIT)
+    assert ev["risk_level"] == "high" and ev["attack_type"] == "flood"
+    assert feed(MlConfirmer(3), "temp-01", False, rule=HIT)["risk_level"] == "medium"
+
+
+def test_ml_after_rule_windows_counts_toward_streak():
+    conf = MlConfirmer(2)
+    assert feed(conf, "temp-01", True, rule=HIT)["risk_level"] == "high"
+    assert feed(conf, "temp-01", True)["risk_level"] == "medium"
+
+
+def test_devices_are_counted_separately():
+    conf = MlConfirmer(2)
+    feed(conf, "temp-01", True)
+    assert feed(conf, "temp-02", True)["risk_level"] == "low"
+    assert feed(conf, "temp-01", True)["risk_level"] == "medium"
+
+
+def test_gap_between_windows_resets_streak():
+    conf = MlConfirmer(2, max_gap=7.5)
+    feed(conf, "lock-01", True, start=100.0)
+    assert feed(conf, "lock-01", True, start=160.0)["risk_level"] == "low"
+    assert feed(conf, "lock-01", True, start=165.0)["risk_level"] == "medium"
+
+
+def test_suppressed_event_message_shows_progress():
+    ev = feed(MlConfirmer(3), "temp-10", True)
+    assert ev["risk_level"] == "low" and "1/3" in ev["message"]
