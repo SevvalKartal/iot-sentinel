@@ -74,12 +74,12 @@ Kurallar doğrulama normal verisinde 0/1628 yanlış alarm verdi.
 
 - 0,030 ile 0,035 arasında recall uçurumu var (0,030'da flood recall 0).
 - Yalnız eşik düşürmek yanlış alarmı en fazla yaklaşık %9–16 azaltıyor. Tek başına yeterli değil.
-- Öneri: 0,04 (uçurumdan pay bırakır). Karar bekliyor; mevcut `ml/config.yaml` hâlâ 0,05.
+- Karar: eşik hedefi 0,05'te kaldı (`ml/config.yaml` değişmedi). 0,04 yanlış alarm penceresini yalnızca 45 → 41, k=1 olayını 29 → 25 azaltıyor; k=2 ve k=3'te iki eşik aynı sonucu veriyor. Asıl azalma ardışık pencere kuralından geliyor (§7).
 - Uyarı: günlük değerler ~7 dk'lık test normal verisinden (cihaz başına 1668 pencere toplam) ekstrapolasyondur, kaba tahmindir.
 
-## 7. Ardışık pencere kuralı (öneri, henüz uygulanmadı)
+## 7. Ardışık pencere kuralı (karar: k=3, PR #41)
 
-ML-tek alarmların (kural sessiz) aynı cihazda k ardışık pencere sürmesi şartı. Offline hesap, `python -m ml.analyze`:
+ML-tek alarmların (kural sessiz) aynı cihazda k ardışık pencere sürmesi şartı. Offline hesap, `python -m ml.analyze`, test normali (k bu tabloya bakılarak seçildi):
 
 | k | Yanlış alarm olayı | Olay/gün (kaba) | Yakalanan saldırı bölümü | Ek gecikme |
 |---|---|---|---|---|
@@ -87,7 +87,17 @@ ML-tek alarmların (kural sessiz) aynı cihazda k ardışık pencere sürmesi ş
 | 2 | 16 | 3315 | 26/26 | 5 sn |
 | 3 | 0 | 0 | 26/26 | 10 sn |
 
-Not: k=3 ek gecikme 10 sn getirir; Ö4 (≤10 sn) ile çakışabilir. Kural alarmları gecikmesiz kalırsa (yalnız ML-tek alarm bekletilirse) Ö4 etkilenmez. Bu, decision modülünde cihaz başına sayaç gerektirir (Şevval ile netleşecek).
+Bağımsız kontrol, doğrulama normali (`python -m ml.analyze`, bölüm 5; 1628 pencere, cihaz başına ~6,8 dk). Eşik bu veriden seçildiği için pencere bazlı FPR burada tanım gereği hedefe eşittir (%5,04, 82 pencere); olay sayıları ise k seçiminden bağımsızdır. Doğrulamada saldırı penceresi olmadığından yakalama burada ölçülemez.
+
+| k | Yanlış alarm olayı | Olay/gün (kaba) | En uzun seri |
+|---|---|---|---|
+| 1 | 52 | 11039 | 4 |
+| 2 | 27 | 5732 | 4 |
+| 3 | 2 | 425 | 4 |
+
+Sonuç: k=3 yanlış alarm olayını doğrulamada 52 → 2 (%96) azaltıyor, ama testteki "0" doğrulamada tutmuyor; test sonucu iyimser.
+
+Karar (Şevval, #36): k=3, eşik hedefi 0,05. Ek gecikme yalnız-ML alarm için ~10 sn (k−1 = 2 pencere × 5 sn); kural alarmı etkilenmez, gecikmesiz kalır. Uygulama: `decision.service --ml-confirm 3` (PR #41); `docker-compose.yml`'de bu parametre henüz yok.
 
 Yanlış alarmlar cihazlara eşit dağılmıyor: toplam 45 FP'nin en az 23'ü lock cihazlarında (lock-04: 10/86, lock-02: 6/76, lock-01: 4/66, lock-03: 3). Cihaz tipine göre ayrı ML modeli denenebilir.
 
@@ -123,7 +133,7 @@ Notlar:
 | T-14 | İki meşru admin senaryosu | `spoofed_id` yanlış alarmı (bilinen sınırlama) | Birim düzeyinde doğrulandı (T-03); canlı ölçüm Bekliyor |
 | T-15 | Panel manuel testleri P1–P9 | Hepsi geçer | Bekliyor |
 | T-16 | Yük testi 20 cihaz (mümkünse 50) | Gecikme/kayıp raporlanır | Bekliyor |
-| T-17 | Eşik/k kararı sonrası yeniden ölçüm (önce/sonra) | Karar tablosu güncellenir | Bekliyor |
+| T-17 | Eşik/k kararı sonrası yeniden ölçüm (önce/sonra) | Karar tablosu güncellenir | Offline yapıldı (§6–§7); canlı ölçüm (`--ml-confirm 3`) Bekliyor |
 
 ## 9. Karşılanmayan hedefler ve sınırlamalar
 
@@ -136,4 +146,6 @@ Notlar:
 - Yanlış alarmlar lock cihazlarında yoğunlaşıyor.
 - `spoofed_id` kuralı, iki meşru admin aynı anda bağlanırsa yanlış alarm verir (bilinen sınırlama).
 - `ml/model.joblib` gitignore'da, Docker imajında yok (Abdulsamet'in notu); canlı testten önce çözülmeli.
-- Saldırı pencereleri yalnızca test kümesinde var; doğrulama kümesinde saldırı yok. Eşik doğrulama normal verisinden seçilse de, hangi hedef FPR'nin ve hangi k değerinin saldırıları kaçırmadığına test kümesine bakılarak karar verildi (§6–§7). Bu seçim, test kümesinden bağımsız bir saldırı verisiyle doğrulanamadı; bu yüzden §6–§7'deki recall değerleri iyimser olabilir.
+- Saldırı pencereleri yalnızca test kümesinde var; doğrulama kümesinde saldırı yok. Eşik doğrulama normal verisinden seçilse de, hangi hedef FPR'nin ve hangi k değerinin saldırıları kaçırmadığına test kümesine bakılarak karar verildi (§6–§7). Bu seçim, test kümesinden bağımsız bir saldırı verisiyle doğrulanamadı; bu yüzden §6–§7'deki recall değerleri iyimser olabilir. Yanlış alarm tarafı ise doğrulama normalinde bağımsız olarak kontrol edildi (§7).
+- k=3, ML'in 3 pencereden kısa süren (tek ya da iki pencerelik) gerçek bir anomalisini de süzer: kural motorunun yakalamadığı kısa süreli bir saldırı alarm üretmez. Kural motorunun tanıdığı 5 saldırı türü bundan etkilenmez.
+- k=3 ile yalnız-ML alarm ~10 sn geç verilir; pencerenin dolma süresi de eklenince kuralın tanımadığı bir saldırıda tespit 10 sn'yi aşabilir (Ö4 yalnız kural katmanı için ölçüldü).

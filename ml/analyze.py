@@ -4,6 +4,9 @@
     python -m ml.analyze                 # varsayılan hedef FPR = 0.05
     python -m ml.analyze --target 0.04   # başka hedef FPR dene
 
+Bölüm 5, k'nin seçildiği test verisinden bağımsız olarak doğrulama normalinde
+ardışık pencere kuralının yanlış alarm olaylarını sayar.
+
 Hiçbir dosya yazmaz; model.joblib ve config.yaml'a dokunmaz.
 Eşik DOĞRULAMA normal pencerelerinden seçilir (sweep.py ile aynı yöntem), test yalnızca ölçer.
 """
@@ -158,6 +161,27 @@ def main():
     # 4) Kural eşiklerinin doğrulama normalinde yanlış alarmı (saldırıya bakmadan ayar için)
     val_rule = np.array([rule_evaluate(r)["hit"] for r in val.to_dict("records")])
     print(f"\nKural motoru doğrulama normalinde yanlış alarm: {int(val_rule.sum())}/{len(val_rule)} ({val_rule.mean():.2%})")
+
+    # 5) Ardışık pencere kuralı DOĞRULAMA normalinde (k test verisine bakılarak seçildi;
+    #    burada ondan bağımsız veriyle yanlış alarm olayı sayılır). Eşik bu veriden seçildiği için
+    #    pencere bazlı FPR burada tanım gereği hedefe (--target) eşittir; olay sayısı ise bağımsızdır.
+    #    Doğrulamada saldırı penceresi olmadığından yakalama oranı burada ölçülemez.
+    val_s = val.sort_values(["device_id", "t"]).reset_index(drop=True)
+    val_s = val_s.assign(ml=ml_score(val_s) < thr)
+    val_minutes = len(val_s) / n_dev * STEP_SECONDS / 60
+    print("\n=== 5) Ardışık pencere kuralı, doğrulama normalinde (bağımsız kontrol) ===")
+    print(f"Doğrulama normal verisi: {len(val_s)} pencere, cihaz başına yaklaşık {val_minutes:.1f} dakika; "
+          f"ML yanlış alarm penceresi {int(val_s['ml'].sum())} ({val_s['ml'].mean():.2%}, eşik buradan seçildi)")
+    print(f"{'k':>2} {'yanlış alarm olayı':>19} {'olay/gün (20 cihaz)':>20} {'en uzun seri':>13}")
+    for k in K_VALUES:
+        fp_events, longest = 0, 0
+        for _, g in val_s.groupby("device_id"):
+            lengths = run_lengths(g["ml"], g["t"], gap_limit)
+            fp_events += sum(1 for n in lengths if n >= k)
+            longest = max([longest] + lengths)
+        per_day = fp_events / len(val_s) * windows_per_day
+        print(f"{k:>2} {fp_events:>19} {per_day:>20.0f} {longest:>13}")
+    print("(saldırı penceresi yalnızca testte olduğu için burada yakalama ölçülmez)")
 
 
 if __name__ == "__main__":
