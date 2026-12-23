@@ -99,6 +99,16 @@ Karşılaştırma için (bağımsız değil): aynı kural, eşiğin seçildiği 
 
 Sonuç: k=3 her üç kümede yanlış alarm olayını büyük oranda azaltıyor (test 29 → 0, bağımsız yarı 17 → 0, tam doğrulama 52 → 2). Ancak örnekler kısa (cihaz başına 3–7 dk) ve tam doğrulamada 4 pencerelik bir seri görüldüğü için "k=3 ile sıfır yanlış alarm" genellenemez; uzun normal trafik ölçümü (T-13) gerekli.
 
+Canlı karşılaştırma (Şevval, 23.12.2026 ~18:05–18:10): `docker-compose` simülatörü (`--devices 20`: 10 temp, 5 lock, 5 hvac), saldırı başlatılmadı. Aynı broker trafiği üzerinde üç `decision.service` süreci aynı anda çalıştı (`--ml-confirm 1`, `2`, `3`), eşik 0,05; 5 dk, tek koşu. Sayılan: logdaki `"risk_level": "medium"` satırları, yani birleştirilmiş olay değil pencere sayısı. Bu yüzden offline olay sayılarıyla birebir kıyaslanamaz; yalnız yön tutarlıdır.
+
+| k | `medium` pencere (5 dk, saldırısız) |
+|---|---|
+| 1 | 37 |
+| 2 | 15 |
+| 3 | 0 |
+
+Gözlem: 10 sn pencere / 5 sn adımla tek bir olay iki ardışık pencereye düştüğü için k=2 tek olaylık yanlış alarmları süzemiyor; k=3 süzüyor (PR #41'deki canlı kontrolle aynı). Sınırlama: tek koşu, kısa süre, simülatör trafiği.
+
 Karar (Şevval, #36): k=3, eşik hedefi 0,05. Ek gecikme yalnız-ML alarm için ~10 sn (k−1 = 2 pencere × 5 sn); kural alarmı etkilenmez, gecikmesiz kalır. Uygulama: `decision.service --ml-confirm 3` (PR #41); `docker-compose.yml`'de bu parametre henüz yok.
 
 Yanlış alarmlar cihazlara eşit dağılmıyor: toplam 45 FP'nin en az 23'ü lock cihazlarında (lock-04: 10/86, lock-02: 6/76, lock-01: 4/66, lock-03: 3). Cihaz tipine göre ayrı ML modeli denenebilir.
@@ -131,7 +141,7 @@ Notlar:
 | T-11 | Ö4 canlı tespit süresi, kurallar (ML'siz): 5 tür × 5 tur | Ortalama/min/max ≤ 10 sn | Geçti (§7a) |
 | T-11b | Ö4 canlı tespit süresi, hibrit (ML dahil) | Aynı | Bekliyor (model Docker imajında yok) |
 | T-12 | Flood ek deneme turu | Plan §ek tur | Bekliyor |
-| T-13 | Normal trafik testi (yalnız normal, 20 cihaz) | Yanlış alarm sayısı raporlanır | Bekliyor |
+| T-13 | Normal trafik testi (yalnız normal, 20 cihaz) | Yanlış alarm sayısı raporlanır | Kısmen: 5 dk canlı, saldırısız, k=1/2/3 karşılaştırması (§7); uzun ölçüm Bekliyor |
 | T-14 | İki meşru admin senaryosu | `spoofed_id` yanlış alarmı (bilinen sınırlama) | Birim düzeyinde doğrulandı (T-03); canlı ölçüm Bekliyor |
 | T-15 | Panel manuel testleri P1–P9 | Hepsi geçer | Bekliyor |
 | T-16 | Yük testi 20 cihaz (mümkünse 50) | Gecikme/kayıp raporlanır | Bekliyor |
