@@ -1,6 +1,19 @@
 
 const API_URL = "http://localhost:8000/api";
 
+function attackLabel(event) {
+    if (event.attack_type) {
+        return event.attack_type;
+    }
+
+    if (event.risk_level === "medium" && event.rule_score === 0) {
+        return "bilinmeyen (ML)";
+    }
+
+    return "bilinmeyen";
+}
+
+
 // İstatistikleri yükle
 async function loadStats() {
     const response = await fetch(`${API_URL}/stats`);
@@ -63,26 +76,38 @@ async function loadDevices() {
 }
 
 
+// Grafik açıklamasını seçilen risk filtresine göre güncelle
+function updateAttackChartDescription() {
+    const risk = document.getElementById("riskFilter").value;
+    const description = document.getElementById("attackChartDescription");
+
+    const descriptions = {
+        "medium,high": "Listelenen son 100 orta ve yüksek riskli olayın saldırı türü dağılımı",
+        "": "Listelenen son 100 olayın saldırı türü dağılımı",
+        "low": "Listelenen son 100 düşük riskli olayın saldırı türü dağılımı",
+        "medium": "Listelenen son 100 orta riskli olayın saldırı türü dağılımı",
+        "high": "Listelenen son 100 yüksek riskli olayın saldırı türü dağılımı"
+    };
+
+    description.textContent =
+        descriptions[risk] || "Listelenen olayların saldırı türü dağılımı";
+}
+
+
 // Saldırı dağılımı grafiğini oluştur
 function renderAttackChart(events) {
     const chart = document.getElementById("attackChart");
     chart.innerHTML = "";
 
-    // Yalnızca orta ve yüksek riskli olayları say
-    const significantEvents = events.filter(event =>
-        event.risk_level === "medium" ||
-        event.risk_level === "high"
-    );
-
-    if (significantEvents.length === 0) {
-        chart.textContent = "Gösterilecek önemli olay bulunmuyor.";
+    if (events.length === 0) {
+        chart.textContent = "Gösterilecek olay bulunmuyor.";
         return;
     }
 
     const attackCounts = {};
 
-    significantEvents.forEach(event => {
-        const attackType = event.attack_type || "bilinmeyen";
+    events.forEach(event => {
+        const attackType = attackLabel(event);
 
         attackCounts[attackType] =
             (attackCounts[attackType] || 0) + 1;
@@ -128,6 +153,8 @@ async function loadEvents() {
     try {
         const risk = document.getElementById("riskFilter").value;
 
+        updateAttackChartDescription();
+
         const params = new URLSearchParams();
 
         // En fazla 100 olay iste
@@ -163,7 +190,7 @@ async function loadEvents() {
             const values = [
                 event.ts,
                 event.device_id,
-                event.attack_type || "bilinmeyen",
+                attackLabel(event),
                 event.rule_score,
                 event.ml_score
             ];
