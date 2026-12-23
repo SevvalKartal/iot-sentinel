@@ -1,4 +1,4 @@
-# Sahibi: Abdulsamet. Değişiklik için PR aç.
+﻿# Sahibi: Abdulsamet. Değişiklik için PR aç.
 services:
   broker:
     image: eclipse-mosquitto:2
@@ -66,5 +66,4 @@ services:
 
 volumes:
   sentinel_data:
-
 
