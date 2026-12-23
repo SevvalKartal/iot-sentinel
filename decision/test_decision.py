@@ -109,4 +109,3 @@ def test_gap_between_windows_resets_streak():
 def test_suppressed_event_message_shows_progress():
     ev = feed(MlConfirmer(3), "temp-10", True)
     assert ev["risk_level"] == "low" and "1/3" in ev["message"]
-
