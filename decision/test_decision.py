@@ -1,6 +1,7 @@
 import pytest
 
 from decision import build_event, decide, process_window
+from decision.core import MlConfirmer
 
 HIT = {"hit": True, "attack_type": "flood", "score": 0.9}
 NO_HIT = {"hit": False, "attack_type": None, "score": 0.0}
@@ -50,7 +51,6 @@ def test_medium_and_high_are_sent():
     process_window(WINDOW, lambda w: HIT, lambda w: ANOM, sent.append)
     assert sent[0]["risk_level"] == "high"
 
-from decision.core import MlConfirmer
 
 
 def feed(conf, dev, anomalous, rule=NO_HIT, start=None, sent=None):
@@ -109,3 +109,4 @@ def test_gap_between_windows_resets_streak():
 def test_suppressed_event_message_shows_progress():
     ev = feed(MlConfirmer(3), "temp-10", True)
     assert ev["risk_level"] == "low" and "1/3" in ev["message"]
+

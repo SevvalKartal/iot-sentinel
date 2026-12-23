@@ -117,3 +117,4 @@ def process_window(
     if emit_low or result["risk_level"] != "low":
         sink(event)
     return event
+    
