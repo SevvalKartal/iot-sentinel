@@ -95,7 +95,7 @@ Bağımsız kontrol (`python -m ml.analyze`, bölüm 5): doğrulama normali her 
 | 2 | 9 | 4016 | 2 |
 | 3 | 0 | 0 | 2 |
 
-Karşılaştırma için (bağımsız değil): aynı kural, eşiğin seçildiği tam doğrulama verisinde (1628 pencere) k=1: 52, k=2: 27, k=3: 2 olay verdi; en uzun seri 4 pencere.
+Karşılaştırma için (bağımsız değil; `python -m ml.analyze`, bölüm 5'in ikinci tablosu): aynı kural, eşiğin seçildiği tam doğrulama verisinde (1628 pencere) k=1: 52, k=2: 27, k=3: 2 olay verdi; en uzun seri 4 pencere.
 
 Sonuç: k=3 her üç kümede yanlış alarm olayını büyük oranda azaltıyor (test 29 → 0, bağımsız yarı 17 → 0, tam doğrulama 52 → 2). Ancak örnekler kısa (cihaz başına 3–7 dk) ve tam doğrulamada 4 pencerelik bir seri görüldüğü için "k=3 ile sıfır yanlış alarm" genellenemez; uzun normal trafik ölçümü (T-13) gerekli.
 

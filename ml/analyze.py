@@ -214,6 +214,19 @@ def main():
         ev, longest = count_events(v2, "ml", gap_of, k)
         per_day = ev / len(v2) * windows_per_day if len(v2) else 0
         print(f"{k:>2} {ev:>19} {per_day:>20.0f} {longest:>13}")
+
+    # Karşılaştırma (bağımsız DEĞİL): aynı kural, eşiğin seçildiği tam doğrulama normalinde.
+    # Raporda (tests/sonuclar.md §7) karşılaştırma olarak verilen sayılar buradan gelir.
+    val_full = val.sort_values(["device_id", "t"]).reset_index(drop=True)
+    val_full = val_full.assign(ml=ml_score(val_full) < thr)
+    print(f"\nKarşılaştırma (bağımsız değil): tam doğrulama normali, eşik bu veriden seçildi "
+          f"({len(val_full)} pencere; ML yanlış alarm penceresi {int(val_full['ml'].sum())}, "
+          f"FPR {val_full['ml'].mean():.2%})")
+    print(f"{'k':>2} {'yanlış alarm olayı':>19} {'olay/gün (20 cihaz)':>20} {'en uzun seri':>13}")
+    for k in K_VALUES:
+        ev, longest = count_events(val_full, "ml", gap_of, k)
+        per_day = ev / len(val_full) * windows_per_day if len(val_full) else 0
+        print(f"{k:>2} {ev:>19} {per_day:>20.0f} {longest:>13}")
     print("(saldırı penceresi yalnızca testte olduğu için burada yakalama ölçülmez)")
 
 
