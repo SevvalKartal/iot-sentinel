@@ -1,4 +1,4 @@
-﻿# Sahibi: Abdulsamet. Değişiklik için PR aç.
+# Sahibi: Abdulsamet. Değişiklik için PR aç.
 services:
   broker:
     image: eclipse-mosquitto:2
@@ -31,7 +31,7 @@ services:
 
   decision:
     build: .
-    command: python -m decision.service --api --all
+    command: python -m decision.service --api --all --ml-confirm 3
     environment:
       MQTT_HOST: broker
       MQTT_PORT: 1883
@@ -66,4 +66,5 @@ services:
 
 volumes:
   sentinel_data:
+
 
