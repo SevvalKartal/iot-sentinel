@@ -1,4 +1,4 @@
-"""Eşik taraması: hedef FPR'a göre eşik DOĞRULAMA normalinden seçilir, test seti yalnızca ölçer.
+﻿"""Eşik taraması: hedef FPR'a göre eşik DOĞRULAMA normalinden seçilir, test seti yalnızca ölçer.
 
 Çalıştırma (depo kökünden):  python -m ml.sweep
 Hiçbir dosya yazmaz; model.joblib ve config.yaml'a dokunmaz.
@@ -10,7 +10,7 @@ from .features import prepare_model_features
 from .splits import load_windows, split_windows
 from .train import MODEL_PATH
 
-TARGETS = [0.001, 0.005, 0.01, 0.02, 0.03, 0.05]
+TARGETS = [0.001, 0.005, 0.01, 0.02, 0.03, 0.035, 0.04, 0.045, 0.05]
 STEP_SECONDS = 5
 
 

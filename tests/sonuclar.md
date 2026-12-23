@@ -1,4 +1,4 @@
-# Test Sonuçları (ara rapor)
+﻿# Test Sonuçları (ara rapor)
 
 > Durum: ara rapor. Ölçülmeyen her şey "Bekliyor" yazılıdır ve başarılı sayılmaz (plan.md §9). Bekleyen testler §8'dedir; yürütüldükçe bu dosya güncellenir.
 > Hazırlayan: Birce Oğuz · Tarih: 2026-12-20 · İlgili issue: #9, #36
@@ -48,8 +48,8 @@ Yorum: Bu veride hibrit (OR), kurallardan daha iyi değil; ML eklenince yalnızc
 
 | Tür | Pencere | Kurallar | ML | Hibrit (OR) |
 |---|---|---|---|---|
-| flood | 50 | 1,000 | 1,000 | 1,000 |
-| value_spoof | 61 | 1,000 | 1,000 | 1,000 |
+| flood | 61 | 1,000 | 1,000 | 1,000 |
+| value_spoof | 50 | 1,000 | 1,000 | 1,000 |
 | unauthorized_cmd | 50 | 1,000 | 1,000 | 1,000 |
 | brute_force | 50 | 1,000 | 1,000 | 1,000 |
 | spoofed_id | 50 | 1,000 | 1,000 | 1,000 |
