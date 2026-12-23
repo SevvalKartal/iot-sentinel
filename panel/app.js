@@ -190,7 +190,7 @@ async function loadEvents() {
             const values = [
                 event.ts,
                 event.device_id,
-                event.risk_level === "low" ? "-" : attackLabel(event),
+                attackLabel(event),
                 event.rule_score,
                 event.ml_score
             ];
