@@ -18,7 +18,7 @@
 
 ## 2. Yöntem ve veri
 
-- Veri: `dataset/windows_labeled.csv`; pencere 10 sn, adım 5 sn, 20 cihaz.
+- Veri: `dataset/windows_labeled.csv`; pencere 10 sn, adım 5 sn (veriden ölçüldü: tüm cihazlarda 5,00 sn), 20 cihaz.
 - Bölme (`ml/splits.py`): her cihazın normal pencereleri zamana göre %60 eğitim / %20 doğrulama / %20 test (PURGE=2). Saldırı pencereleri yalnızca testte.
 - Test kümesi: 1668 normal + 261 saldırı = 1929 pencere.
 - Medium + high = alarm, low = normal.
@@ -60,7 +60,7 @@ Kurallar doğrulama normal verisinde 0/1628 yanlış alarm verdi.
 
 ## 6. Eşik taraması (#36), test kümesi, eşikler doğrulamadan
 
-| Hedef FPR | Eşik | Test FPR | Recall | Yanlış alarm / gün |
+| Hedef FPR | Eşik | Test FPR | Recall | Yanlış alarm penceresi / gün |
 |---|---|---|---|---|
 | 0,001 | -0,274 | %0,30 | 0,000 | 1036 |
 | 0,005 | -0,261 | %0,36 | 0,000 | 1243 |
@@ -83,19 +83,21 @@ ML-tek alarmların (kural sessiz) aynı cihazda k ardışık pencere sürmesi ş
 
 | k | Yanlış alarm olayı | Olay/gün (kaba) | Yakalanan saldırı bölümü | Ek gecikme |
 |---|---|---|---|---|
-| 1 | 29 | 6009 | 26/26 | 0 sn |
-| 2 | 16 | 3315 | 26/26 | 5 sn |
+| 1 | 29 | 6005 | 26/26 | 0 sn |
+| 2 | 16 | 3313 | 26/26 | 5 sn |
 | 3 | 0 | 0 | 26/26 | 10 sn |
 
-Bağımsız kontrol, doğrulama normali (`python -m ml.analyze`, bölüm 5; 1628 pencere, cihaz başına ~6,8 dk). Eşik bu veriden seçildiği için pencere bazlı FPR burada tanım gereği hedefe eşittir (%5,04, 82 pencere); olay sayıları ise k seçiminden bağımsızdır. Doğrulamada saldırı penceresi olmadığından yakalama burada ölçülemez.
+Bağımsız kontrol (`python -m ml.analyze`, bölüm 5): doğrulama normali her cihazda zamana göre ikiye bölündü. Eşik ilk yarıdan seçildi (774 pencere, eşik -0,1072); yanlış alarm olayları ikinci yarıda sayıldı (774 pencere, cihaz başına ~3,2 dk; ML yanlış alarm penceresi 26, FPR %3,36). Bu sayım ne eşiğin seçildiği veriyle ne de k'nin seçildiği test verisiyle aynıdır. Doğrulamada saldırı penceresi olmadığından yakalama burada ölçülemez.
 
 | k | Yanlış alarm olayı | Olay/gün (kaba) | En uzun seri |
 |---|---|---|---|
-| 1 | 52 | 11039 | 4 |
-| 2 | 27 | 5732 | 4 |
-| 3 | 2 | 425 | 4 |
+| 1 | 17 | 7586 | 2 |
+| 2 | 9 | 4016 | 2 |
+| 3 | 0 | 0 | 2 |
 
-Sonuç: k=3 yanlış alarm olayını doğrulamada 52 → 2 (%96) azaltıyor, ama testteki "0" doğrulamada tutmuyor; test sonucu iyimser.
+Karşılaştırma için (bağımsız değil): aynı kural, eşiğin seçildiği tam doğrulama verisinde (1628 pencere) k=1: 52, k=2: 27, k=3: 2 olay verdi; en uzun seri 4 pencere.
+
+Sonuç: k=3 her üç kümede yanlış alarm olayını büyük oranda azaltıyor (test 29 → 0, bağımsız yarı 17 → 0, tam doğrulama 52 → 2). Ancak örnekler kısa (cihaz başına 3–7 dk) ve tam doğrulamada 4 pencerelik bir seri görüldüğü için "k=3 ile sıfır yanlış alarm" genellenemez; uzun normal trafik ölçümü (T-13) gerekli.
 
 Karar (Şevval, #36): k=3, eşik hedefi 0,05. Ek gecikme yalnız-ML alarm için ~10 sn (k−1 = 2 pencere × 5 sn); kural alarmı etkilenmez, gecikmesiz kalır. Uygulama: `decision.service --ml-confirm 3` (PR #41); `docker-compose.yml`'de bu parametre henüz yok.
 
