@@ -10,9 +10,11 @@
 | Ö1 Doğruluk | ≥ %95 | Kurallar %100,00; ML / Hibrit(OR) %97,67 | Karşılandı (pencere bazlı, offline) |
 | Ö2 Duyarlılık (recall) | ≥ %90 | Hepsi %100 | Karşılandı (offline) |
 | Ö3 Yanlış alarm (FPR) | ≤ %5 | Kurallar %0; ML / Hibrit(OR) %2,70 | Karşılandı (offline) |
-| Ö4 Tespit süresi | ≤ 10 sn | Canlı, yalnız kurallar: 25/25 tur tespit, en uzun 5,8 sn, ortalamalar 1,6–4,0 sn (§7a) | Karşılandı (kural katmanı, ML'siz) |
+| Ö4 Tespit süresi | ≤ 10 sn (rapordaki daha sıkı ölçüt: ortalama ≤ 5 sn) | Canlı, yalnız kurallar: 25/25 tur tespit, tür ortalamaları 1,6–4,0 sn, en uzun tek tur 5,8 sn (§7a) | Karşılandı, iki ölçüte göre de (kural katmanı, ML'siz) |
 | Ö5 Saldırı türü | 5 türün tamamı | Offline: 5/5 tür recall 1,000. Canlı: 5/5 türde alarm üretildi, ilk alarmın tür etiketi 25 turun 21'inde doğru | Karşılandı (etiket doğruluğu kısmi, §7a) |
 | Ö6 F1 | ≥ %90 | Kurallar %100; ML / Hibrit(OR) %92,06 | Karşılandı (offline) |
+
+Ö4 notu: `tests/plan.md` ve güvenlik gereksinimleri belgesi hedefi "≤ 10 sn", proje raporu "ortalama ≤ 5 sn" olarak yazıyor. Ölçüm ikisini de sağlıyor: her türün ortalaması 5 sn'nin altında; tek tek turlarda 5 sn'yi aşan tek değer 5,8 sn (spoofed_id), bu da 10 sn sınırının içinde.
 
 ## 2. Yöntem ve veri
 
@@ -91,7 +93,7 @@ Yanlış alarmlar cihazlara eşit dağılmıyor: toplam 45 FP'nin en az 23'ü lo
 
 ## 7a. Canlı tespit süresi (Ö4), 2026-12-20
 
-Kurulum: `docker compose up -d --build` (broker, api, decision, simulator 20 cihaz, panel), `main` dalı, 20 cihaz normal trafikte. Her tür için 5 tur, `--duration 30`, turlar arası 20 sn. Süre = `labels.csv` `start_epoch` ile hedef cihazın `events` tablosundaki ilk `medium`/`high` olayın `ts` değeri farkı (`olc_tespit_suresi.py`).
+Kurulum: `docker compose up -d --build` (broker, api, decision, simulator 20 cihaz, panel), `main` dalının #37 (decision döngüsünün sabit adıma alınması) birleşmeden önceki hâli (80ebc61), 20 cihaz normal trafikte. #37 sonrası ölçüm tekrarlanmadı; döngü zamanlaması değiştiği için süreler biraz farklı çıkabilir. Her tür için 5 tur, `--duration 30`, turlar arası 20 sn. Süre = `labels.csv` `start_epoch` ile hedef cihazın `events` tablosundaki ilk `medium`/`high` olayın `ts` değeri farkı (`olc_tespit_suresi.py`).
 
 **Önemli:** Docker imajında `ml/model.joblib` yok, bu yüzden `decision` servisi yalnızca kural motoruyla çalıştı (tüm olaylarda `ml_score` 0,0). Bu ölçüm kural katmanının sonucudur, hibritin değil.
 
@@ -134,3 +136,4 @@ Notlar:
 - Yanlış alarmlar lock cihazlarında yoğunlaşıyor.
 - `spoofed_id` kuralı, iki meşru admin aynı anda bağlanırsa yanlış alarm verir (bilinen sınırlama).
 - `ml/model.joblib` gitignore'da, Docker imajında yok (Abdulsamet'in notu); canlı testten önce çözülmeli.
+- Saldırı pencereleri yalnızca test kümesinde var; doğrulama kümesinde saldırı yok. Eşik doğrulama normal verisinden seçilse de, hangi hedef FPR'nin ve hangi k değerinin saldırıları kaçırmadığına test kümesine bakılarak karar verildi (§6–§7). Bu seçim, test kümesinden bağımsız bir saldırı verisiyle doğrulanamadı; bu yüzden §6–§7'deki recall değerleri iyimser olabilir.
