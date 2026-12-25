@@ -10,11 +10,11 @@
 | Ö1 Doğruluk | ≥ %95 | Kurallar %100,00; ML / Hibrit(OR) %97,67 | Karşılandı (pencere bazlı, offline) |
 | Ö2 Duyarlılık (recall) | ≥ %90 | Hepsi %100 | Karşılandı (offline) |
 | Ö3 Yanlış alarm (FPR) | ≤ %5 | Kurallar %0; ML / Hibrit(OR) %2,70 | Karşılandı (offline) |
-| Ö4 Tespit süresi | ≤ 10 sn (rapordaki daha sıkı ölçüt: ortalama ≤ 5 sn) | Canlı, yalnız kurallar: 25/25 tur, tür ortalamaları 1,6–4,0 sn, en uzun 5,8 sn (§7a). Canlı, hibrit (ML + k=3): 25/25 tur, tür ortalamaları 1,7–4,0 sn, en uzun 6,1 sn (§7b) | Karşılandı, iki ölçüte göre de (bilinen 5 tür; yalnız-ML senaryosu ölçülmedi) |
+| Ö4 Tespit süresi | ≤ 10 sn (rapordaki daha sıkı ölçüt: ortalama ≤ 5 sn) | Canlı, yalnız kurallar: 25/25 tur, tür ortalamaları 1,6–4,0 sn, en uzun 5,8 sn (§7a). Canlı, hibrit (ML + k=3): 24/25 tur ölçüldü (spoofed_id'de 1 tur ölçülemedi), tür ortalamaları 1,7–4,9 sn, en uzun 6,1 sn (§7b) | Karşılandı; spoofed_id ortalaması 4,9 sn (4 tur) ile 5 sn sınırına yakın, ölçülemeyen tur nedeniyle yeniden ölçüm bekliyor (bilinen 5 tür; yalnız-ML senaryosu ölçülmedi) |
 | Ö5 Saldırı türü | 5 türün tamamı | Offline: 5/5 tür recall 1,000. Canlı: 5/5 türde alarm üretildi, ilk alarmın tür etiketi yalnız kural ölçümünde 21/25, hibrit ölçümde 18/25 turda doğru | Karşılandı (etiket doğruluğu kısmi, §7a, §7b) |
 | Ö6 F1 | ≥ %90 | Kurallar %100; ML / Hibrit(OR) %92,06 | Karşılandı (offline) |
 
-Ö4 notu: `tests/plan.md` ve güvenlik gereksinimleri belgesi hedefi "≤ 10 sn", proje raporu "ortalama ≤ 5 sn" olarak yazıyor. İki canlı ölçüm de ikisini sağlıyor: her türün ortalaması 5 sn'nin altında. Tek tek turlarda 5 sn'yi aşan değerler yalnız kural ölçümünde 5,8 sn (spoofed_id), hibrit ölçümde 5,5 sn (flood) ve 6,1 sn (spoofed_id); hepsi 10 sn sınırının içinde.
+Ö4 notu: `tests/plan.md` ve güvenlik gereksinimleri belgesi hedefi "≤ 10 sn", proje raporu "ortalama ≤ 5 sn" olarak yazıyor. Yalnız kural ölçümünde her türün ortalaması 5 sn'nin altında; hibrit ölçümde de öyle, ancak spoofed_id'nin 4,9 sn'lik ortalaması 4 turdan hesaplandı (1 tur ölçülemedi) ve 5 sn sınırına çok yakın. Tek tek turlarda 5 sn'yi aşan değerler yalnız kural ölçümünde 5,8 sn (spoofed_id), hibrit ölçümde 5,5 sn (flood) ve 6,1 sn (spoofed_id); hepsi 10 sn sınırının içinde.
 
 ## 2. Yöntem ve veri
 
@@ -143,12 +143,12 @@ Kurulum: `main` (d8bfe1e: #37 sabit adım, #38 imajda ML eğitimi, #41 + #45 `--
 | value_spoof | temp-02 | 5 | 5/5 | 3,5 | 2,4 | 4,6 | 5/5 | Geçti |
 | unauthorized_cmd | lock-01 | 5 | 5/5 | 1,7 | 0,1 | 4,5 | 3/5 | Geçti |
 | brute_force | lock-01 | 5 | 5/5 | 2,8 | 1,7 | 3,9 | 1/5 | Geçti |
-| spoofed_id | lock-02 | 5 | 5/5 | 4,0 | 0,6 | 6,1 | 4/5 | Geçti (bkz. not) |
+| spoofed_id | lock-02 | 5 | 4/5 (1 tur ölçülemedi) | 4,9 (4 tur) | 3,9 | 6,1 | 4/5 | Geçti (4 tur; bkz. not) |
 
 Notlar:
 - 25 turun 24'ünde ilk alarm `high` (kural + ML). Kural isabeti olan pencerede ML anomalisi k beklemeden onaylandığı için k=3 bilinen 5 saldırı türünün tespit süresini uzatmadı; süreler yalnız-kural ölçümüyle (§7a) aynı düzeyde.
-- spoofed_id 2. tur: ilk alarm 0,6 sn'de `medium`, `attack_type` boş, yani yalnız-ML. k=3 ile yalnız-ML alarm en erken ~10 sn sonra verilebildiği için bu alarm o turun saldırısına ait olamaz (önceki turun kalıntısı ya da lock-02'de ML yanlış alarmı). Bu tur hariç spoofed_id: ort 4,9 sn, min 3,9, max 6,1. O turda kuralın ilk alarm zamanı bu çıktıdan okunamadı.
-- İlk alarmın tür etiketi 7/25 turda saldırı türünden farklı: unauthorized_cmd'nin 2 turunda `spoofed_id`, brute_force'un 4 turunda `unauthorized_cmd`, spoofed_id'nin 1 turunda boş (yukarıdaki tur).
+- spoofed_id 2. tur: ilk alarm 0,6 sn'de `medium`, `attack_type` boş, yani yalnız-ML. k=3 ile yalnız-ML alarm en erken ~10 sn sonra verilebildiği için bu alarm o turun saldırısına ait olamaz (önceki turun kalıntısı ya da lock-02'de ML yanlış alarmı). Bu tur ölçülemedi ve tabloda dışarıda bırakıldı: spoofed_id için ort 4,9 sn, min 3,9, max 6,1 yalnız kalan 4 turdan hesaplandı. O turda kuralın ilk alarm zamanı bu çıktıdan okunamadı; o tur 4,9 sn'den çok uzunsa (yaklaşık 5,4 sn üzeri) 5 turluk ortalama 5 sn'yi aşardı, bu yüzden spoofed_id'nin "ortalama ≤ 5 sn" ölçütünü karşıladığı kesin söylenemez. Yeniden ölçüm bekliyor.
+- İlk alarmın tür etiketi 7/25 turda saldırı türünden farklı: unauthorized_cmd'nin 2 turunda `spoofed_id`, brute_force'un 4 turunda `unauthorized_cmd`, spoofed_id'nin 1 turunda boş (ölçülemeyen tur).
 - API sınırı kontrolü: her ölçümde "100 olay" uyarısı çıktı. Ölçüm sonunda en yeni 100 `medium`/`high` olay 18:17:34Z–18:27:54Z (~10 dk) aralığını kapsıyordu; bir tur ~45 sn sürdüğü için turların ilk alarmları bu sınırın içinde kaldı.
 - Saldırısız bekleme: son saldırıdan sonraki ~3 dk'da (18:27:54Z sonrası) 20 cihazın hiçbirinde `medium`/`high` olay oluşmadı. Süre kısa; uzun normal trafik ölçümü (T-13) yine gerekli.
 - Yalnız-ML alarmın ~10 sn ek gecikmesi (k−1 = 2 pencere × 5 sn) bu ölçümde gözlenmedi, çünkü 5 saldırı türünün hepsi kural tarafından da yakalanıyor. Kuralın tanımadığı bir saldırıda tespit süresine bu ~10 sn eklenir ve toplam 10 sn'yi aşabilir; bu senaryo canlı ölçülmedi.
@@ -160,7 +160,7 @@ Notlar:
 |---|---|---|---|
 | T-10 | Collector → Rules → Decision entegrasyon testi | Pencere → olay (low/medium/high) | Geçti (T-03) |
 | T-11 | Ö4 canlı tespit süresi, kurallar (ML'siz): 5 tür × 5 tur | Ortalama/min/max ≤ 10 sn | Geçti (§7a) |
-| T-11b | Ö4 canlı tespit süresi, hibrit (ML + k=3): 5 tür × 5 tur | Ortalama/min/max ≤ 10 sn | Geçti (§7b) |
+| T-11b | Ö4 canlı tespit süresi, hibrit (ML + k=3): 5 tür × 5 tur | Ortalama/min/max ≤ 10 sn | Geçti (§7b); spoofed_id'de 1 tur ölçülemedi, yeniden ölçüm Bekliyor |
 | T-12 | Flood ek deneme turu | Plan §ek tur | Bekliyor |
 | T-13 | Normal trafik testi (yalnız normal, 20 cihaz) | Yanlış alarm sayısı raporlanır | Kısmen: 5 dk canlı, saldırısız, k=1/2/3 karşılaştırması (§7); uzun ölçüm Bekliyor |
 | T-14 | İki meşru admin senaryosu | `spoofed_id` yanlış alarmı (bilinen sınırlama) | Birim düzeyinde doğrulandı (T-03); canlı ölçüm Bekliyor |
