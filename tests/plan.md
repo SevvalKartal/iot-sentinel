@@ -268,7 +268,7 @@ ML tahmin süresinin tek pencere için 50 ms altında olması hedeflenir.
 
 ## 5. Eşik ayarı
 
-Etiketli pencere veri seti (`dataset/windows_labeled.csv`) 12 Aralık hedefi doğrultusunda paylaşıldıktan sonra `rules/config.yaml` eşikleri 13-16 Aralık'ta ayarlanır.
+Etiketli pencere veri seti (`dataset/windows_labeled.csv`) 8 Aralık'ta depoya eklendi (#31, #34). `rules/config.yaml` eşikleri veriyle ayarlanmadı, ilk tahmin değerleridir: veri setinden önce yazıldı (#21) ve sonradan değiştirilmedi. 13-16 Aralık için planlanan kural eşiği ayarı yapılmadı; aşağıdaki adımlar ayar yapılırsa izlenecek yöntemdir.
 
 Her saldırı türü için yakalama ve yanlış alarm oranı not alınır.
 
@@ -318,7 +318,7 @@ Decision ve collector birim testleri de ilgili test dosyaları üzerinden çalı
 | 8-10 Aralık | Test planı (bu belge), kural birim testleri |
 | 9 Aralık (önceki hedef) | Normal trafik kaydı tamamlandı: 15 dakika, 20 cihaz, 3576 pencere (Elif’in bildirimi) |
 | 12 Aralık | Etiketli veri setinin hedef teslimi |
-| 13-16 Aralık | Eşik ayarı, saldırı türü bazlı yakalama ve yanlış alarm oranı |
+| 13-16 Aralık | Eşik ayarı (kural eşikleri için yapılmadı, bkz. §5), saldırı türü bazlı yakalama ve yanlış alarm oranı |
 | 19 Aralık | İlk uçtan uca sürüm hazır |
 | 20-24 Aralık | Test yürütme, panel testleri, yük testleri ve `tests/sonuclar.md` |
 | 25-28 Aralık | Sonuçların final raporuna işlenmesi |
