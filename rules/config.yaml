@@ -1,4 +1,4 @@
-# Kural motoru eşikleri. Veri seti (12 Aralık) gelince burada ayarlanır.
+# Kural motoru eşikleri. İlk tahmin değerleridir; veri setiyle ayarlanmadı.
 
 flood:
   max_msg_rate: 2.0          # mesaj/sn; normal sıcaklık sensörü 5 sn'de bir yayın yapar (~0.2)
