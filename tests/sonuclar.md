@@ -173,6 +173,8 @@ Notlar:
 - brute_force'un ilk alarmı `unauthorized_cmd` etiketli geldi; §7a ve §7b'deki davranışla tutarlı.
 - Yalnız-ML alarmın ~10 sn ek gecikmesi bu ölçümde de gözlenmedi, çünkü 5 saldırı türünün hepsi kural tarafından da yakalanıyor.
 - Panelde her saldırıdan sonra alarmlar için ekran görüntüleri alındı (rapora eklenecek, depoda tutulmuyor).
+- Bulgu (yalnız-ML yanlış alarm, k=3 açıkken): temiz kurulumdan sonraki ilk ~25 sn'de temp-10 için 4 yalnız-ML `medium` olay üretildi (panelde "bilinmeyen (ML)"), sonraki ~7 dk'da yeni `medium` olmadı. `decision.service` açılıştaki ilk pencereleri atmıyor (`dataset/record.py` ise ilk 10 sn'yi atıyor); olayların nedeni bu mu, incelenmedi.
+- Ek gözlem (2026-12-30, ayrı bir açılış, aynı yapılandırma): 12:40Z–13:27Z arasında (~47 dk) 12 yalnız-ML `medium` olay oluştu: temp-03 5, temp-01 3, temp-07, temp-08, temp-09 ve temp-10 1'er; ilki açılıştan ~3 dk sonra. Hepsi temp cihazlarında ve hepsinde kural skoru 0. Bu sürede aralıklı saldırılar da verildi (lock-01'e 1 brute_force, temp-01'e 4 flood); olayların hiçbiri saldırı sürerken oluşmadı, ama koşu saldırısız olmadığı için T-13 yerine geçmez. k=3'ün canlıda yalnız-ML yanlış alarmı tamamen bitirmediğini gösterir. Neden incelenmedi.
 
 ## 8. Bekleyen testler
 
@@ -184,10 +186,51 @@ Notlar:
 | T-12 | Flood ek deneme turu | Plan §ek tur | Bekliyor |
 | T-13 | Normal trafik testi (yalnız normal, 20 cihaz) | Yanlış alarm sayısı raporlanır | Kısmen: 5 dk canlı, saldırısız, k=1/2/3 karşılaştırması (§7); uzun ölçüm Bekliyor |
 | T-14 | İki meşru admin senaryosu | `spoofed_id` yanlış alarmı (bilinen sınırlama) | Birim düzeyinde doğrulandı (T-03); canlı ölçüm Bekliyor |
-| T-15 | Panel manuel testleri P1–P9 | Hepsi geçer | Bekliyor |
-| T-16 | Yük testi 20 cihaz (mümkünse 50) | Gecikme/kayıp raporlanır | Bekliyor |
+| T-15 | Panel manuel testleri P1–P9 | Hepsi geçer | Geçti: 9/9 (2026-12-30, ayrıntı aşağıda) |
+| T-16 | Yük testi 20 cihaz (mümkünse 50) | Gecikme/kayıp raporlanır | Kısmen: 20 cihazda CPU ve bellek ölçüldü (aşağıda); bu koşuda pencere üretim süresi, uçtan uca gecikme ve mesaj kaybı ölçülmedi. 50 cihaz: yapılmadı |
 | T-17 | Eşik/k kararı sonrası yeniden ölçüm (önce/sonra) | Karar tablosu güncellenir | Offline (§6–§7) ve canlı (§7b, `--ml-confirm 3`) yapıldı |
-| T-18 | Uçtan uca demo (#19): temiz kurulum, 5 saldırı türü, panel ekran görüntüleri | 5 türün tamamı tespit edilir ve panelde görünür | Tespit Geçti (§7c); ekran görüntüleri alındı; panel manuel testleri P1–P9 (T-15) Bekliyor |
+| T-18 | Uçtan uca demo (#19): temiz kurulum, 5 saldırı türü, panel ekran görüntüleri | 5 türün tamamı tespit edilir ve panelde görünür | Tespit Geçti (§7c); ekran görüntüleri alındı; panel manuel testleri P1–P9 Geçti (T-15) |
+| T-19 | ML tahmin süresi, tek pencere (plan §4.7) | < 50 ms | Geçti: ort 14,10 ms, p95 21,06 ms (decision konteyneri, aşağıda) |
+
+### T-15: panel manuel testleri (2026-12-30)
+
+Testleri Şevval panelde elle yaptı (`docker compose up -d`, 20 cihaz, `--ml-confirm 3`). Saatler UTC. Alarmlar temp-01'e verilen flood ile üretildi (60 sn ve 120 sn'lik iki tur, `--no-label`).
+
+| No | Test | Sonuç | Gözlem |
+|---|---|---|---|
+| P1 | Paneli açma | Geçti | Yeşil bağlantı noktası; kartlar 20 cihaz / 9415 olay / 8 orta / 84 yüksek; grafik toplamı 92 = 8 + 84 |
+| P2 | Normal cihaz trafiği | Geçti | 20 cihaz, türleri adlarıyla aynı; Son Görülme 13:06:10Z → 13:06:50Z ilerledi |
+| P3 | Saldırı başlatma | Geçti | temp-01 flood alarmı panelde göründü |
+| P4 | Risk seviyesi | Geçti | Düşük / Orta / Yüksek filtrelerinde yalnız ilgili seviye (low / medium / high) listelendi |
+| P5 | Saldırı türü | Geçti | Yüksek Risk filtresinde en üst satır `flood` |
+| P6 | Yalnız ML anomalisi | Geçti | Orta Risk filtresinde 9 satır; hepsi "bilinmeyen (ML)", medium, kural skoru 0 |
+| P7 | Cihaz ve zaman | Geçti | Aynı satırda temp-01, 2026-12-30T13:14:19Z |
+| P8 | Yeni alarm oluşması | Geçti | Sayfa yenilenmeden 10 yeni flood satırı (13:12:49Z–13:13:34Z); yüksek risk 65 → 75, toplam olay 7835 → 8035 |
+| P9 | Alarm bulunmaması | Geçti | `docker compose down -v` sonrası açılışta orta 0, yüksek 0, toplam olay 76; grafik "Gösterilecek olay bulunmuyor.", tablo "Bu filtreye uygun olay bulunamadı." |
+
+### T-16: kaynak kullanımı, 20 cihaz (2026-12-30)
+
+Ortam: yerel Docker Desktop (Windows 11, 16 CPU, 7,4 GiB bellek); sonuçlar başka donanıma taşınamaz. `docker stats --no-stream` ~30 sn arayla 3 kez alındı, tabloda 3 örneğin ortalaması var. Flood: temp-01, ~20 mesaj/sn, üç örnek de saldırı sürerken alındı. "Sayaç": konteynerin cgroup `cpu.stat` kullanım farkının süreye oranı (saldırısız 31 sn, flood 64 sn). %100 = 1 çekirdek.
+
+| Servis | CPU saldırısız | CPU flood | Sayaç saldırısız | Sayaç flood | Bellek saldırısız (MiB) | Bellek flood (MiB) |
+|---|---|---|---|---|---|---|
+| broker | %0,13 | %0,76 | %1,37 | %1,58 | 9,6 | 9,7 |
+| api | %0,28 | %9,85 | %8,21 | %8,51 | 63,5 | 63,6 |
+| decision | %10,32 | %0,94 | %7,21 | %10,94 | 132,0 | 168,5 |
+| simulator | %0,44 | %0,65 | %0,60 | %0,54 | 23,1 | 22,5 |
+| panel | %0,00 | %0,00 | %0,11 | %0,06 | 13,5 | 14,0 |
+
+- `docker stats` CPU değeri anlıktır; decision ve api 5 sn'de bir kısa süre yüklendiği için 3 örneğin ortalaması rastlantıya bağlıdır (decision saldırısız örnekleri: %30,86 / %0,07 / %0,04). CPU için sayaç sütunları esas alınmalıdır.
+- decision bellek artışı flood'a bağlanamaz: saldırı bittikten sonra da 168,8 MiB idi ve iki ölçüm arasında aynı konteynerde ölçüm betikleri çalıştırıldı.
+
+### T-19: ML tahmin süresi (2026-12-30)
+
+`ml.predict`, `windows_labeled.csv`'deki ilk normal pencereyle (temp-06) art arda 1000 kez çağrıldı; sistem 20 cihazla çalışıyordu. Model yüklemesini içeren ilk çağrı hariçtir.
+
+| Ortam | Ort (ms) | p95 (ms) | Max (ms) | İlk çağrı (ms) |
+|---|---|---|---|---|
+| decision konteyneri (Python 3.12) | 14,10 | 21,06 | 41,28 | 1850,7 |
+| Windows (Python 3.14) | 14,29 | 20,22 | 44,20 | 1869,7 |
 
 ## 9. Karşılanmayan hedefler ve sınırlamalar
 
