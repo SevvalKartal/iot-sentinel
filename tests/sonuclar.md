@@ -184,13 +184,40 @@ Notlar:
 | T-11 | Ö4 canlı tespit süresi, kurallar (ML'siz): 5 tür × 5 tur | Ortalama/min/max ≤ 10 sn | Geçti (§7a) |
 | T-11b | Ö4 canlı tespit süresi, hibrit (ML + k=3): 5 tür × 5 tur | Ortalama/min/max ≤ 10 sn | Geçti (§7b; spoofed_id'de 1 tur ölçülemedi); yeniden ölçüm §7c'de yapıldı (spoofed_id 5/5 tur) |
 | T-12 | Flood ek deneme turu | Plan §ek tur | Bekliyor |
-| T-13 | Normal trafik testi (yalnız normal, 20 cihaz) | Yanlış alarm sayısı raporlanır | Kısmen: 5 dk canlı, saldırısız, k=1/2/3 karşılaştırması (§7); uzun ölçüm Bekliyor |
+| T-13 | Normal trafik testi (yalnız normal, 20 cihaz) | Yanlış alarm sayısı raporlanır | Yapıldı: 5 dk canlı, saldırısız, k=1/2/3 karşılaştırması (§7). Uzun ölçüm yapıldı (2026-12-30, k=3, 61,9 dk): 11 yalnız-ML `medium`, 0 `high` (6 dizi, ayrıntı aşağıda) |
 | T-14 | İki meşru admin senaryosu | `spoofed_id` yanlış alarmı (bilinen sınırlama) | Birim düzeyinde doğrulandı (T-03); canlı ölçüm Bekliyor |
 | T-15 | Panel manuel testleri P1–P9 | Hepsi geçer | Geçti: 9/9 (2026-12-30, ayrıntı aşağıda) |
 | T-16 | Yük testi 20 cihaz (mümkünse 50) | Gecikme/kayıp raporlanır | Kısmen: 20 cihazda CPU ve bellek ölçüldü (aşağıda); bu koşuda pencere üretim süresi, uçtan uca gecikme ve mesaj kaybı ölçülmedi. 50 cihaz: yapılmadı |
 | T-17 | Eşik/k kararı sonrası yeniden ölçüm (önce/sonra) | Karar tablosu güncellenir | Offline (§6–§7) ve canlı (§7b, `--ml-confirm 3`) yapıldı |
 | T-18 | Uçtan uca demo (#19): temiz kurulum, 5 saldırı türü, panel ekran görüntüleri | 5 türün tamamı tespit edilir ve panelde görünür | Tespit Geçti (§7c); ekran görüntüleri alındı; panel manuel testleri P1–P9 Geçti (T-15) |
 | T-19 | ML tahmin süresi, tek pencere (plan §4.7) | < 50 ms | Geçti: ort 14,10 ms, p95 21,06 ms (decision konteyneri, aşağıda) |
+
+### T-13: uzun normal trafik ölçümü (2026-12-30)
+
+Kurulum: temiz veritabanı (`docker compose down -v`, `docker compose up -d`), 20 cihaz (10 temp, 5 lock, 5 hvac), `--ml-confirm 3`. Süre: açılıştan (13:33:57Z) son okumaya (14:35:51Z) kadar 61,9 dk, tek koşu. Olaylar `GET /api/events` ve `GET /api/stats` ile okundu. Saatler UTC.
+
+| Ölçüm | Değer |
+|---|---|
+| `medium` olay | 11 (hepsi yalnız-ML: kural skoru 0, saldırı türü boş) |
+| `high` olay | 0 |
+| Dizi (aynı cihazda ~5 sn arayla ardışık olaylar tek sayılır) | 6 |
+| İşlenen pencere (`--all` ile API'ye yazılan toplam olay, ölçüm) | 14836 |
+| Beklenen pencere (TAHMİN: 20 cihaz × süre / 5 sn) | ~14857 |
+
+| Dizi | Zaman | Cihaz | Olay | ML skoru | Önceki diziden sonra (dk) |
+|---|---|---|---|---|---|
+| 1 | 13:42:49Z, 13:42:54Z | temp-08 | 2 | 0,1084 / 0,1376 | 8,9 (açılıştan) |
+| 2 | 13:51:09Z | temp-03 | 1 | 0,1331 | 8,2 |
+| 3 | 13:52:54Z, 13:52:59Z, 13:53:04Z | temp-04 | 3 | 0,1083 / 0,1022 / 0,1047 | 1,8 |
+| 4 | 14:07:39Z | temp-01 | 1 | 0,1454 | 14,6 |
+| 5 | 14:30:59Z | temp-05 | 1 | 0,1035 | 23,3 |
+| 6 | 14:35:08Z, 14:35:13Z, 14:35:18Z | temp-03 | 3 | 0,1074 / 0,1604 / 0,1012 | 4,2 |
+
+- Cihaza göre olay: temp-03 4, temp-04 3, temp-08 2, temp-01 1, temp-05 1. lock ve hvac cihazlarında olay yok.
+- Bu sürede saldırı verilmedi: son saldırı 13:14:12Z'de, veritabanı silinmeden önce bitti; broker bağlantı kaydında `attack-*` istemcisi yok ve hiçbir olayda kural tetiklenmedi. Bu yüzden 11 olayın tamamı yanlış alarmdır.
+- Konteynerler ölçüm boyunca yeniden başlamadı.
+- k=3 ile kısa canlı ölçümde (§7, 5 dk) ve offline testte 0 olan yalnız-ML yanlış alarm, uzun ölçümde sıfır değil. Kural katmanı yanlış alarm üretmedi.
+- Sınırlama: tek koşu, simülatör trafiği. Alarmların neden yalnız temp cihazlarında çıktığı incelenmedi.
 
 ### T-15: panel manuel testleri (2026-12-30)
 
